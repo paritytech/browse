@@ -69,7 +69,7 @@ jobs:
         env:
           NETWORK: ${{ inputs.network || 'all' }}
         run: |
-          targets=$(jq -c --arg n "$NETWORK" 'map(select($n == "all" or .env == $n))' <<'JSON'
+          targets=$(jq -c --arg n "$NETWORK" 'map(select($n == "all" or ."deployment-env" == $n))' <<'JSON'
           [
             {
               "env": "paseo",
@@ -94,6 +94,10 @@ jobs:
           ]
           JSON
           )
+          if [ "$targets" = "[]" ]; then
+            echo "::error::No deploy target for network '$NETWORK'"
+            exit 1
+          fi
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
           echo "$targets" | jq -r '.[] | "deploying " + .env'
 
