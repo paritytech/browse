@@ -326,11 +326,15 @@ jobs:
           mkdir -p .release-cid
           echo "${{ steps.final.outputs.cid }}" > .release-cid/cid
 
-      - name: Cache CID by commit
+      # The build goes with the CID so the release can publish the product
+      # manifest, which names the icon and the widget, on the release name.
+      - name: Cache CID and build by commit
         if: matrix.target.env == 'paseo' && github.ref == 'refs/heads/main' && steps.final.outputs.cid != ''
         uses: actions/cache/save@v4
         with:
-          path: .release-cid
+          path: |
+            .release-cid
+            apps/registry/dist
           key: release-cid-${{ github.sha }}
 
       - name: Deployment summary
