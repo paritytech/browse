@@ -19,14 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       APP_DOTNS_DOMAIN: ${{ secrets.APP_DOTNS_DOMAIN }}
-      DOTNS_CLI_RELEASE_ENVIRONMENT: ${{ secrets.DOTNS_CLI_RELEASE_ENVIRONMENT }}
-      DOTNS_MNEMONIC: ${{ secrets.MNEMONIC }}
+      MNEMONIC: ${{ secrets.MNEMONIC }}
     steps:
       - name: Verify required secrets
         run: |
           if [ -z "$APP_DOTNS_DOMAIN" ]; then echo "::error::Required secret APP_DOTNS_DOMAIN is not set"; exit 1; fi
-          if [ -z "$DOTNS_CLI_RELEASE_ENVIRONMENT" ]; then echo "::error::Required secret DOTNS_CLI_RELEASE_ENVIRONMENT is not set"; exit 1; fi
-          if [ -z "$DOTNS_MNEMONIC" ]; then echo "::error::Required secret MNEMONIC is not set"; exit 1; fi
+          if [ -z "$MNEMONIC" ]; then echo "::error::Required secret MNEMONIC is not set"; exit 1; fi
+
+      - uses: actions/checkout@v4
 
       - name: Resolve version
         id: ver
@@ -45,26 +45,34 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Restore deployed CID
+      - name: Restore deployed CID and build
         uses: actions/cache/restore@v4
         with:
-          path: .release-cid
+          path: |
+            .release-cid
+            apps/registry/dist
           key: release-cid-${{ github.sha }}
           fail-on-cache-miss: true
-
-      - name: Read CID
-        id: cid
-        run: echo "cid=$(cat .release-cid/cid)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Install dotns CLI
-        run: npm install -g @parity/dotns-cli
+      - name: Install bulletin-deploy
+        run: |
+          npm install -g bulletin-deploy@latest
+          mkdir -p apps/registry/node_modules
+          ln -sfn "$(npm root -g)/bulletin-deploy" apps/registry/node_modules/bulletin-deploy
 
-      - name: Point domain at the released CID
-        run: dotns content set "$APP_DOTNS_DOMAIN" "${{ steps.cid.outputs.cid }}" --env "$DOTNS_CLI_RELEASE_ENVIRONMENT"
+      # Publishes the build that browse-beta00 serves, with its product
+      # manifest, so the release name gets the icon, description and widget too.
+      - name: Publish the released build
+        id: deploy
+        working-directory: apps/registry
+        env:
+          NETWORK_GENESIS_HASH: '0x4349b00e54897e21196fd331015fc5be0f14e118beb0375ed2bb1793737bb57a'
+          NODE_OPTIONS: '--max-old-space-size=8192'
+        run: bulletin-deploy --js-merkle dist/spa "${APP_DOTNS_DOMAIN}.paseo" --env paseo-next-v2
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
@@ -79,8 +87,8 @@ jobs:
             | | |
             |---|---|
             | Version | `${{ steps.ver.outputs.version }}` |
-            | CID | `${{ steps.cid.outputs.cid }}` |
+            | CID | `${{ steps.deploy.outputs.cid }}` |
             | Domain | `${{ env.APP_DOTNS_DOMAIN }}-beta00.paseo` |
             | Browser | https://${{ env.APP_DOTNS_DOMAIN }}-beta00.paseo.li |
 
-            To roll back, re-run `dotns content set` with a prior release CID.
+            To roll back, run Release App on the tag of a prior release.
