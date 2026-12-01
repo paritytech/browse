@@ -11,10 +11,10 @@
       "registrar": "0x4f06E818Ba3d987704fd91cf3d868E4b019106Ab",
       "deployer": "5DfhGyQdFobKM8NsWvEeAKk5EQQgYe9AydgJ7rMB6E1EqRzV",
       "network": "previewnet-asset-hub",
-      "genesisHash": "0xbac97e23fc8f4bccae72a98f8aeb2bcab20bf755862304e4b46ad6473456e896",
+      "genesisHash": "0x413886e711b79dd1bb8d8fdf0b5988670c63ac10fc7a91d52314c89003bed8e0",
       "substrateRpc": "wss://previewnet.substrate.dev/asset-hub",
       "ethRpc": "https://previewnet.substrate.dev/eth-rpc",
-      "deployedAt": "2026-09-21"
+      "deployedAt": "2026-11-26"
     },
     "paseo": {
       "address": "0xAa189B1D4F65CF6e5D0baD734F6C876f2E12F984",
@@ -45,8 +45,8 @@
       "schemaId": 2,
       "deployer": "5DfhGyQdFobKM8NsWvEeAKk5EQQgYe9AydgJ7rMB6E1EqRzV",
       "network": "previewnet-asset-hub",
-      "genesisHash": "0xbac97e23fc8f4bccae72a98f8aeb2bcab20bf755862304e4b46ad6473456e896",
-      "deployedAt": "2026-09-21"
+      "genesisHash": "0x413886e711b79dd1bb8d8fdf0b5988670c63ac10fc7a91d52314c89003bed8e0",
+      "deployedAt": "2026-11-27"
     },
     "paseo": {
       "address": "0x8326c11a76Dda4702046e92f73C0ea7E698560a2",
@@ -70,15 +70,15 @@
       "salt": "browse.create3.v1:RecipientAndAttesterIndexResolver:2.1.1",
       "attestationService": "0xA722702956694BFF0Ad6689df0505C3e357Bf0F1",
       "schema": "string label",
-      "schemaId": 6,
+      "schemaId": 1,
       "personhoodGated": false,
       "identityGated": true,
       "deployer": "5DfhGyQdFobKM8NsWvEeAKk5EQQgYe9AydgJ7rMB6E1EqRzV",
       "network": "previewnet-asset-hub",
-      "genesisHash": "0xbac97e23fc8f4bccae72a98f8aeb2bcab20bf755862304e4b46ad6473456e896",
-      "deployedAt": "2026-09-21",
+      "genesisHash": "0x413886e711b79dd1bb8d8fdf0b5988670c63ac10fc7a91d52314c89003bed8e0",
+      "deployedAt": "2026-11-27",
       "artifact": "builds/RecipientAndAttesterIndexResolver-e24f6e6.json",
-      "note": "Salt 2.1.0 (0xAca17c25…) holds the src/ build on previewnet since the 2026-09-21 recovery, so the identity-bound build lives at 2.1.1 and the label schema was re-registered against it as id 6."
+      "note": "Salt 2.1.1, because before the 2026-11-26 relaunch salt 2.1.0 (0xAca17c25…) held the src/ build here. The redeploy after the relaunch kept 2.1.1 so the address in the SDK config stays. The relaunched registry was empty, so the label schema is id 1."
     },
     "paseo": {
       "address": "0xAca17c2547f09b3AD0d3bd28Db11EE172604b85b",

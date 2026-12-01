@@ -70,7 +70,7 @@ Version 2.2.0:
 
 #### Previewnet AssetHub
 
-Genesis `0xbac97e23fc8f4bccae72a98f8aeb2bcab20bf755862304e4b46ad6473456e896`.
+Genesis `0x413886e711b79dd1bb8d8fdf0b5988670c63ac10fc7a91d52314c89003bed8e0`.
 
 TLD `.testnet`.
 
