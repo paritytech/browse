@@ -50,8 +50,10 @@ export interface NetworkConfig {
 export const PASEONEXTV2_ASSETHUB_GENESIS =
   '0x4349b00e54897e21196fd331015fc5be0f14e118beb0375ed2bb1793737bb57a' as const
 
+// Previewnet was relaunched from genesis on 2026-11-26. Its contracts are back
+// on the same CREATE3 addresses, but its chains have new genesis hashes.
 export const PREVIEWNET_ASSETHUB_GENESIS =
-  '0xbac97e23fc8f4bccae72a98f8aeb2bcab20bf755862304e4b46ad6473456e896' as const
+  '0x413886e711b79dd1bb8d8fdf0b5988670c63ac10fc7a91d52314c89003bed8e0' as const
 
 export const KNOWN_NETWORKS = {
   [PASEONEXTV2_ASSETHUB_GENESIS]: {
@@ -114,11 +116,12 @@ export const KNOWN_NETWORKS = {
     PRIMARY_WEB_DOMAIN: 'testnet.li',
     SECONDARY_WEB_DOMAIN: 'testnet.li',
     SNAPSHOT_POINTER_DOMAIN: 'browse.testnet',
-    // Registered against the 2.1.1 resolver. Ids 1 to 5 are wrong or stale.
-    SCHEMA_ID: [6n],
+    // The relaunch left the schema registry empty, and the deploy registers the
+    // label schema first and the certificate schema second, so they get ids 1 and 2.
+    SCHEMA_ID: [1n],
     COMPLIANCE_SCHEMA_ID: 2n,
     ASSETHUB_RPCS: ['wss://previewnet.substrate.dev/asset-hub'],
-    PEOPLE_GENESIS: '0x55e3e689ecfa9d2fffcf7d309b8011956671493982230bfd0420c683542249e9',
+    PEOPLE_GENESIS: '0x7f3a2a7ca80d660192d3e898968919c3abfbde64d77f0ca4ae9afe69682c17ee',
     PEOPLE_RPCS: ['wss://previewnet.substrate.dev/people'],
     BULLETIN_RPCS: ['wss://previewnet.substrate.dev/bulletin']
   }
