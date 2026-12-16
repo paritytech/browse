@@ -239,13 +239,12 @@ export function ProductCardWithAttestation({
   })
 
   // Follow the status of this product's latest vote on the label: after every
-  // press, and on mount for a label Browse voted on whose vote this session has
-  // not seen finish, to pick up a vote cast before a reload.
-  const followsOnMount =
-    isSignedIn &&
-    votedLabels?.includes(app.label) === true &&
-    (!(app.label in honourSessions) || pressInFlight(session))
-  const following = honourWatch > 0 || followsOnMount
+  // press, while a press is in flight, and on mount for a label Browse voted on
+  // that this session has not followed, to pick up a vote cast before a reload.
+  const mountFollow =
+    pressInFlight(session) ||
+    (isSignedIn && votedLabels?.includes(app.label) === true && !(app.label in honourSessions))
+  const following = honourWatch > 0 || mountFollow
   useEffect(() => {
     if (!following) return
     let stop: (() => void) | null = null
