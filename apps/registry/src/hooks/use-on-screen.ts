@@ -2,35 +2,35 @@ import { type RefObject } from 'preact'
 
 import { useEffect } from 'preact/hooks'
 
-/** The mounted cards, by element, with the label each shows. */
-const observed = new Map<Element, string>()
+/** The label each mounted card shows. */
+const labelByCard = new Map<Element, string>()
 /** The mounted cards on screen. */
-const visible = new Set<Element>()
-let observer: IntersectionObserver | null = null
+const visibleCards = new Set<Element>()
+let sharedObserver: IntersectionObserver | null = null
 
 function cardObserver(): IntersectionObserver {
-  observer ??= new IntersectionObserver((entries) => {
+  sharedObserver ??= new IntersectionObserver((entries) => {
     for (const entry of entries) {
       // An entry queued before its card unmounted can still arrive after.
-      if (entry.isIntersecting && observed.has(entry.target)) visible.add(entry.target)
-      else visible.delete(entry.target)
+      if (entry.isIntersecting && labelByCard.has(entry.target)) visibleCards.add(entry.target)
+      else visibleCards.delete(entry.target)
     }
   })
-  return observer
+  return sharedObserver
 }
 
 /** Track whether the card in `ref`, which shows `label`, is on screen while it is mounted. */
 export function useOnScreen(ref: RefObject<HTMLElement>, label: string | undefined): void {
   useEffect(() => {
-    const element = ref.current
-    if (!element || !label) return
-    const cards = cardObserver()
-    observed.set(element, label)
-    cards.observe(element)
+    const card = ref.current
+    if (!card || !label) return
+    const observer = cardObserver()
+    labelByCard.set(card, label)
+    observer.observe(card)
     return () => {
-      cards.unobserve(element)
-      observed.delete(element)
-      visible.delete(element)
+      observer.unobserve(card)
+      labelByCard.delete(card)
+      visibleCards.delete(card)
     }
   }, [ref, label])
 }
@@ -38,8 +38,8 @@ export function useOnScreen(ref: RefObject<HTMLElement>, label: string | undefin
 /** The labels of the cards on screen now. */
 export function labelsOnScreen(): string[] {
   const labels = new Set<string>()
-  for (const element of visible) {
-    const label = observed.get(element)
+  for (const card of visibleCards) {
+    const label = labelByCard.get(card)
     if (label) labels.add(label)
   }
   return [...labels]

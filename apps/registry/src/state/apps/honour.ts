@@ -37,16 +37,16 @@ export interface HonourOfApp {
 export type HonourByLabel = ReadonlyMap<string, HonourOfApp | undefined>
 
 /** The newest Honour read of each label, and the People block it is from. */
-const newest = new Map<string, { honour: HonourOfApp | undefined; block: number }>()
+const newestReads = new Map<string, { honour: HonourOfApp | undefined; block: number }>()
 
 /** The People block of the newest Honour read of `label`, `undefined` before any. */
 export function honourBlockOf(label: string): number | undefined {
-  return newest.get(label)?.block
+  return newestReads.get(label)?.block
 }
 
 /** The newest Honour read of every label read so far. */
 export function newestHonour(): HonourByLabel {
-  return new Map([...newest].map(([label, { honour }]) => [label, honour]))
+  return new Map([...newestReads].map(([label, { honour }]) => [label, honour]))
 }
 
 /**
@@ -64,13 +64,13 @@ export function recordHonourRead(
 ): HonourByLabel {
   const scores = new Map<string, HonourOfApp | undefined>()
   labels.forEach((label, i) => {
-    const known = newest.get(label)
-    if (known && known.block > block) {
-      scores.set(label, known.honour)
+    const previousRead = newestReads.get(label)
+    if (previousRead && previousRead.block > block) {
+      scores.set(label, previousRead.honour)
       return
     }
     const honour = honourOf(tallies[i])
-    newest.set(label, { honour, block })
+    newestReads.set(label, { honour, block })
     scores.set(label, honour)
   })
   return scores
@@ -86,8 +86,8 @@ export async function refreshHonour(labels: readonly string[]): Promise<void> {
     () => undefined,
     (err) => hiddenLog(`Honour read failed: ${err}`, 'warn')
   )
-  const late = new Promise<void>((resolve) => setTimeout(resolve, HONOUR_RESOLVE_TIMEOUT_MS))
-  await Promise.race([read, late])
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, HONOUR_RESOLVE_TIMEOUT_MS))
+  await Promise.race([read, timeout])
 }
 
 /** The score a subject nobody voted on reads as, which the pallet does not store. */
