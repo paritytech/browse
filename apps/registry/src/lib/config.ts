@@ -45,6 +45,24 @@ export const DEFAULT_CERTIFICATES: string[] = (
   .map((address: string) => address.trim().toLowerCase())
   .filter(Boolean)
 
+const honourFixtureLabels: string =
+  import.meta.env?.APP_HONOUR_FIXTURE_LABELS ?? process.env?.APP_HONOUR_FIXTURE_LABELS ?? ''
+
+/**
+ * Bare labels shown as cards whether or not the Publisher lists them.
+ *
+ * Local Honour vote build only, for a network whose catalog is empty: the cards
+ * exist so there is something to vote on. Their votes and scores are real; only
+ * the listing is not. Set `APP_HONOUR_FIXTURE_LABELS` to a comma-separated list,
+ * such as `chess,notes`.
+ */
+export const HONOUR_FIXTURE_LABELS: ReadonlySet<string> = new Set(
+  honourFixtureLabels
+    .split(',')
+    .map((label: string) => label.trim())
+    .filter(Boolean)
+)
+
 export const DRY_RUN_WEIGHT_LIMIT = {
   ref_time: 18_446_744_073_709_551_615n,
   proof_size: 18_446_744_073_709_551_615n

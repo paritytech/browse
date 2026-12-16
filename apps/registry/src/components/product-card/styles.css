@@ -246,6 +246,82 @@
   margin-left: auto;
 }
 
+/* A read-only figure, not a control, so it carries no fill and no hover state. */
+.product-card__honour {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  font-family: var(--font-sans);
+  font-size: var(--type-label-sm-size);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--fg-secondary);
+  white-space: nowrap;
+}
+
+/* One pill holding both directions and the score between them, the same height
+   and outline as the recommend button it stands in for. */
+.product-card__vote {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: var(--border-default) solid var(--stroke-secondary);
+  border-radius: var(--radius-full);
+  color: var(--fg-secondary);
+  transition: opacity 150ms ease;
+}
+
+.product-card__vote--pending {
+  opacity: 0.55;
+}
+
+/* A vote the host has submitted that no block holds yet: its arrow shows, faintly. */
+.product-card__vote--recording .product-card__vote-button[aria-pressed='true'] {
+  opacity: 0.55;
+}
+
+.product-card__vote-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
+}
+
+.product-card__vote-button:hover:not(:disabled) {
+  background: rgb(var(--fg-rgb) / 0.08);
+}
+
+.product-card__vote-button:disabled {
+  cursor: default;
+}
+
+.product-card__vote-button--up,
+.product-card__vote-button--down {
+  color: var(--fg-primary);
+}
+
+.product-card__vote-score {
+  min-width: 2ch;
+  padding: 0 2px;
+  font-family: var(--font-sans);
+  font-size: var(--type-title-sm-size);
+  font-weight: var(--type-title-sm-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+
 .product-card__open {
   display: inline-flex;
   align-items: center;

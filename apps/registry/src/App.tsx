@@ -22,7 +22,7 @@ import { Toast } from './components/toast'
 import { ToastContext } from './components/toast/context'
 import { TrustList } from './components/trust-list'
 import { createBookmark, deleteBookmark, readBookmarksWithRetry } from './db/bookmarks'
-import { upsertLabel } from './db/labels'
+import { updateHonours, upsertLabel } from './db/labels'
 import { readSortMode, writeSortMode } from './db/sort-preference'
 import { useEvent } from './hooks/use-event'
 import { useFlipReorder } from './hooks/use-flip'
@@ -36,6 +36,7 @@ import { navigateToDomain } from './lib/navigate'
 import { clearPendingRecommend, readPendingRecommends } from './lib/pending-recommend'
 import { labelFromLink, shareLink } from './lib/share-link'
 import { subscribeHostTheme } from './lib/theme'
+import { type HonourByLabel, watchHonour } from './state/apps/honour'
 import {
   ALL_APPS_KEY,
   LABELS_KEY,
@@ -757,6 +758,37 @@ export function App() {
   useEffect(() => {
     setupDebugConsole()
   }, [])
+  // Follow Honour on the People chain so a vote cast elsewhere reaches the
+  // cards without a reload. The labels come from a ref, since the watch is
+  // started once and keeps running across syncs.
+  const allAppsRef = useRef<AppEntry[]>([])
+  allAppsRef.current = allApps
+  useEffect(() => {
+    let stop: (() => void) | undefined
+    let cancelled = false
+    const onScores = (scores: HonourByLabel) => {
+      queryClient.setQueryData<AppEntry[]>(ALL_APPS_KEY, (apps) =>
+        apps?.map((entry) => {
+          const honour = scores.get(entry.label)
+          if (entry.honour === honour?.net) return entry
+          const next = { ...entry, honour: honour?.net }
+          if (next.honour === undefined) delete next.honour
+          return next
+        })
+      )
+      void updateHonours(scores)
+    }
+    void watchHonour(() => allAppsRef.current.map((app) => app.label), onScores)
+      .then((unwatch) => {
+        if (cancelled) unwatch()
+        else stop = unwatch
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+      stop?.()
+    }
+  }, [queryClient])
   // Surface a deferred recommend prompt for an app the user was sent to from a
   // share link, once they return to browse. Skip and clear any the user has
   // already recommended. Re-checked on focus/visibility because inside the host

@@ -7,7 +7,7 @@ import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 
 import { resolveIdentityH160 } from './identity'
 import { hydrateLabelChunk } from './remote'
-import { materialize, PublishedSetUnreadableError, syncAllApps } from './sync'
+import { materialize, PublishedSetUnreadableError, syncAllApps, withSettledHonour } from './sync'
 import { type AppEntry, labelToApp } from './types'
 import { readBookmarksWithRetry } from '../../db/bookmarks'
 import { type LabelEntry, readLabels } from '../../db/labels'
@@ -78,7 +78,8 @@ export function getAllAppsOptions(queryClient: QueryClient) {
       )
       // Sync has rewritten the labels DB.
       await queryClient.invalidateQueries({ queryKey: LABELS_KEY })
-      return merge(queryClient.getQueryData<AppEntry[]>(ALL_APPS_KEY), finalApps)
+      // A vote that settled during those writes is newer than the apps of the sync.
+      return merge(queryClient.getQueryData<AppEntry[]>(ALL_APPS_KEY), withSettledHonour(finalApps))
     },
     staleTime: 5 * 60_000,
     // A failure here is usually a stale chain connection after a long

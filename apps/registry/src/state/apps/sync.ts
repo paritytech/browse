@@ -5,6 +5,7 @@
  * Sits between `./remote` and `./queries` (React Query).
  */
 
+import { type HonourByLabel, type HonourOfApp, resolveHonour, settledHonour } from './honour'
 import { resolveIdentityH160 } from './identity'
 import {
   HYDRATE_CHUNK_SIZE,
@@ -14,6 +15,7 @@ import {
 } from './remote'
 import { type AppEntry, labelToApp } from './types'
 import { createOrUpdateLabels, type LabelEntry } from '../../db/labels'
+import { HONOUR_FIXTURE_LABELS } from '../../lib/config'
 import { hiddenLog } from '../../lib/debug'
 import { knownCertificateAuthorities } from '../certificate-authorities/queries'
 import type { CertificateAuthority } from '../certificate-authorities/types'
@@ -34,7 +36,9 @@ export class PublishedSetUnreadableError extends Error {}
 export function materialize(labels: Map<string, LabelEntry>): AppEntry[] {
   const apps: AppEntry[] = []
   for (const metadata of labels.values()) {
-    if (!metadata.contentHash) continue
+    // A fixture label stands in for an app on a network with none, so it shows
+    // without content.
+    if (!metadata.contentHash && !HONOUR_FIXTURE_LABELS.has(metadata.label)) continue
     if (metadata.published === false) continue
     apps.push(labelToApp(metadata))
   }
@@ -71,9 +75,13 @@ async function flushLabelBatch(
         name: entry.name ?? cached?.name ?? null,
         description: entry.name === null && cached ? cached.description : entry.description,
         iconCid: entry.iconCid ?? cached?.iconCid ?? null,
+        // Hydration never reads Honour. It comes from its own batch and would
+        // be dropped here on every refresh.
+        honour: cached?.honour,
         published: publishedNames.has(entry.label)
       })
     }
+    applySettledHonour(labels)
     onProgress?.(materialize(labels))
 
     // Persist after the first chunk so cards-on-screen are durably backed
@@ -81,7 +89,63 @@ async function flushLabelBatch(
     if (i === 0) await createOrUpdateLabels([...labels.values()])
   }
   // Final persist captures all labels resolved across remaining chunks.
+  applySettledHonour(labels)
   await createOrUpdateLabels([...labels.values()])
+}
+
+const sameHonour = (entry: LabelEntry, honour: HonourOfApp | undefined) =>
+  entry.honour === honour?.net
+
+/** Write fresh Honour onto the published labels, reporting whether any changed. */
+function applyHonour(
+  labels: Map<string, LabelEntry>,
+  publishedNames: ReadonlySet<string>,
+  honour: HonourByLabel
+): boolean {
+  let changed = false
+  for (const name of publishedNames) {
+    const entry = labels.get(name)
+    const fresh = honour.get(name)
+    if (!entry || sameHonour(entry, fresh)) continue
+    labels.set(name, { ...entry, honour: fresh?.net })
+    changed = true
+  }
+  return changed
+}
+
+/**
+ * `apps` with the Honour that votes settled on this page.
+ *
+ * A vote can settle while a sync persists its result, after the sync last
+ * wrote settled Honour onto its labels, and the apps of the sync then replace
+ * what the card set.
+ */
+export function withSettledHonour(apps: AppEntry[]): AppEntry[] {
+  const settled = settledHonour()
+  if (settled.size === 0) return apps
+  return apps.map((app) => {
+    if (!settled.has(app.label)) return app
+    const honour = settled.get(app.label)
+    return { ...app, honour: honour?.net }
+  })
+}
+
+/**
+ * Write the Honour that votes settled on this page onto their labels,
+ * reporting whether any changed.
+ *
+ * The cache a sync starts from, and a read that started before a vote
+ * settled, both hold the score from before it, so the settled one wins.
+ */
+function applySettledHonour(labels: Map<string, LabelEntry>): boolean {
+  let changed = false
+  for (const [name, honour] of settledHonour()) {
+    const entry = labels.get(name)
+    if (!entry || sameHonour(entry, honour)) continue
+    labels.set(name, { ...entry, honour: honour?.net })
+    changed = true
+  }
+  return changed
 }
 
 /**
@@ -121,7 +185,12 @@ export async function syncAllApps(
 
   // Resolve labelhashes to label strings (cache hit avoids the labelOf call).
   const labelByHash = await resolveLabels(published, labels)
-  const publishedNames = new Set<string>(labelByHash.values())
+  // Fixture labels count as published, so they hydrate, read Honour, and show.
+  const publishedNames = new Set<string>([...labelByHash.values(), ...HONOUR_FIXTURE_LABELS])
+
+  // One batch for the whole published set, started now so it settles while the
+  // labels hydrate. Like the identity, it caps its own wait.
+  const honourPromise = resolveHonour([...publishedNames])
 
   // Drop cached labels no longer in the published set, except bookmarked and
   // followed ones. A null set means the bookmarks could not be read, and
@@ -166,6 +235,15 @@ export async function syncAllApps(
       )
     }
     await flushLabelBatch(labels, toRefresh, identityH160, authorities, publishedNames, onProgress)
+  }
+
+  // Cards are on screen by now, from the cache or from the progress callbacks
+  // above, so Honour only fills in. An unknown result leaves the cache alone.
+  const honour = await honourPromise
+  const honourChanged = honour ? applyHonour(labels, publishedNames, honour) : false
+  const settledChanged = applySettledHonour(labels)
+  if (honourChanged || settledChanged) {
+    await createOrUpdateLabels([...labels.values()])
   }
 
   const apps = materialize(labels)

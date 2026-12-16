@@ -27,7 +27,7 @@
       "devDependencies": {
         "@eslint/js": "^10.0.1",
         "@noble/hashes": "^1.8.0",
-        "@parity/truapi-host": "^0.26.0",
+        "@parity/truapi-host": "^0.34.0",
         "@playwright/test": "^1.59.1",
         "@polkadot-labs/hdkd": "^0.0.27",
         "@polkadot-labs/hdkd-helpers": "^0.0.28",
@@ -57,6 +57,7 @@
         "@noble/hashes": "^2.0.1",
         "@parity/browse-sdk": "*",
         "@parity/product-sdk": "^0.41.1",
+        "@parity/product-sdk-reputation": "^0.3.0",
         "@polkadot-api/descriptors": "file:.papi/descriptors",
         "@polkadot-api/sdk-ink": "^0.7.0",
         "@polkadot-api/signers-common": "^0.4.0",
@@ -74,7 +75,7 @@
       },
       "devDependencies": {
         "@eslint/js": "^10.0.1",
-        "@parity/truapi-host": "^0.26.0",
+        "@parity/truapi-host": "^0.34.0",
         "@playwright/test": "^1.59.1",
         "@polkadot-labs/hdkd": "^0.0.27",
         "@polkadot-labs/hdkd-helpers": "^0.0.28",
@@ -190,6 +191,7 @@
     "@polkadot-api/sdk-ink@0.7.0": "patches/@polkadot-api%2Fsdk-ink@0.7.0.patch",
   },
   "overrides": {
+    "@parity/truapi": "0.34.0",
     "polkadot-api": "3.2.2",
   },
   "packages": {
@@ -403,6 +405,8 @@
 
     "@parity/product-sdk-renderer": ["@parity/product-sdk-renderer@0.8.0", "", { "dependencies": { "@parity/truapi": "^0.26.0" } }, "sha512-02wr3wYD6PI/2lFbFgf4Y5C7F91dcwG3c++A/aWDxz3Qvfw2bWbJUG5jTautd1IDSoPHv3G4d6Re12a2pIkmiA=="],
 
+    "@parity/product-sdk-reputation": ["@parity/product-sdk-reputation@0.3.0", "", { "dependencies": { "@parity/product-sdk-contracts": "0.12.2", "@parity/product-sdk-errors": "0.3.0", "@parity/product-sdk-tx": "0.5.15", "@parity/product-sdk-utils": "0.2.1", "@parity/result": "0.2.0", "@parity/truapi": "^0.33.0", "viem": "^2.52.0" } }, "sha512-p1YyMMgJOPjFpPgc4RNq+g8M1jVH22TPqBSuRxBxNVjOQghWvBLVDeh8aVG79v6djuLN11zLLe60TZVO4/ZTTQ=="],
+
     "@parity/product-sdk-signer": ["@parity/product-sdk-signer@0.17.6", "", { "dependencies": { "@parity/product-sdk-address": "0.3.1", "@parity/product-sdk-errors": "0.2.0", "@parity/product-sdk-host": "0.30.1", "@parity/product-sdk-keys": "0.5.6", "@parity/product-sdk-logger": "0.1.2", "@parity/result": "0.2.0", "@polkadot-api/signers-common": "^0.4.0", "polkadot-api": "^3.2.1" } }, "sha512-mQHE8QU4sdLq4dQsRpptjla/hQmHlPbvgpIKZcDZ310GPdHpXlaxod6zLAcWKjeBxkMeXhPxaCXW9SwZjL2l6w=="],
 
     "@parity/product-sdk-tx": ["@parity/product-sdk-tx@0.5.6", "", { "dependencies": { "@parity/product-sdk-errors": "0.2.0", "@parity/product-sdk-keys": "0.5.6", "@parity/product-sdk-logger": "0.1.2", "@parity/result": "0.2.0", "@polkadot-api/signers-common": "^0.4.0", "@polkadot-labs/hdkd-helpers": "^0.0.30", "polkadot-api": "^3.2.1" } }, "sha512-CaR68u2dmys+bLqPGZnVor/AoU1TrCw48OYeoMMrMWegn67772/CX7om9QDZ+QVTMfatjP1qWwSAvTVyDbmvPw=="],
@@ -411,9 +415,9 @@
 
     "@parity/result": ["@parity/result@0.2.0", "", {}, "sha512-QCrhYPeVVaPIjnlsfBIk5GHPRqfuCjy6MjqKkoCP4kwS1LIo5YtJCSFeB5mGtvMG7hiaRNl4lHQcd5YqDfJ1tQ=="],
 
-    "@parity/truapi": ["@parity/truapi@0.26.0", "", { "dependencies": { "@noble/hashes": "^2.2.0", "neverthrow": "^8.2.0", "scale-ts": "^1.6.1" } }, "sha512-KhKxfXtvo0wKj6LyRGbAN5coBi6AUbn3dhHO9ZEDv0zvzYU+KbpxzjNeM94op83NoBEwB9W0Uocc1dU0WE4j6Q=="],
+    "@parity/truapi": ["@parity/truapi@0.34.0", "", { "dependencies": { "@noble/hashes": "^2.2.0", "neverthrow": "^8.2.0", "scale-ts": "^1.6.1" } }, "sha512-eXVFza7QOLhYuZvKfDifiFNPtofn2JXB+cGedBRHnvkKhjhzk3v+lBXknlfGlVfVyjz1impUFMAFH2tYQ1D45A=="],
 
-    "@parity/truapi-host": ["@parity/truapi-host@0.26.0", "", { "dependencies": { "@noble/hashes": "^2.2.0", "@parity/truapi": "^0.26.0", "neverthrow": "^8.2.0" }, "peerDependencies": { "@playwright/test": ">=1.40", "esbuild": ">=0.20" }, "optionalPeers": ["@playwright/test", "esbuild"] }, "sha512-RFgw0BsJe/8dFV2/hIg91QtdE+AheHYq0lmitiLkpiER6WmzG04Ih3bWLQhK4h9JFssPHqld+urhLahdBWeVzQ=="],
+    "@parity/truapi-host": ["@parity/truapi-host@0.34.0", "", { "dependencies": { "@noble/hashes": "^2.2.0", "@parity/truapi": "^0.34.0", "neverthrow": "^8.2.0" }, "peerDependencies": { "@playwright/test": ">=1.40", "esbuild": ">=0.20" }, "optionalPeers": ["@playwright/test", "esbuild"] }, "sha512-lgD7QvfeDnt697qd9DObZRWM40jLJCCAqCaEMEtl2febuR1EZAoyNjylnGxR3QON9o9KDFO5yKb68ya4f1nI9g=="],
 
     "@pkgr/core": ["@pkgr/core@0.2.9", "", {}, "sha512-QNqXyfVS2wm9hweSYD2O7F0G06uurj9kZ96TRQE5Y9hU7+tgdZwIkbAKc5Ocy1HxEY2kuDQa6cQ1WRs/O5LFKA=="],
 
@@ -425,7 +429,7 @@
 
     "@polkadot-api/common-sdk-utils": ["@polkadot-api/common-sdk-utils@0.3.0", "", { "peerDependencies": { "polkadot-api": ">=2.0.0-rc.2", "rxjs": ">=7.8.1" } }, "sha512-sBOUZwRBjFz7Cukt0W/37fbEW23V5HWKJrbmL7WFVgZGECOqZ2knlJCWBCNGdr+i6i91f7x29T5sQwIAyx1jpA=="],
 
-    "@polkadot-api/ink-contracts": ["@polkadot-api/ink-contracts@0.6.3", "", { "dependencies": { "@polkadot-api/metadata-builders": "0.14.3", "@polkadot-api/substrate-bindings": "0.20.3", "@polkadot-api/utils": "0.4.0" } }, "sha512-XqnM1VDzI5L62xgg+f8le2yEoz8QZbUKEfAfPnHMOgBj9tJiyF15FcOJmnLMO/vq3cGixqh18tzJekLG5YTxtA=="],
+    "@polkadot-api/ink-contracts": ["@polkadot-api/ink-contracts@0.7.2", "", { "dependencies": { "@polkadot-api/metadata-builders": "0.15.2", "@polkadot-api/substrate-bindings": "0.21.2", "@polkadot-api/utils": "0.4.0" } }, "sha512-ipKLbaboWImnjO0TuqLJNDdzoC0tLUTvJ+XNKW0wWm1OM2cXX8X0nXfAfTGy14PdUkyKjLncoPNoqgbEhmAh/Q=="],
 
     "@polkadot-api/json-rpc-provider": ["@polkadot-api/json-rpc-provider@0.2.0", "", {}, "sha512-lhkuBS/x06i3djQIN7p8jVkMnYuGsUAEMS6RhdWeEpz7X/8/APER4Wdih7MEBovCuwVSCTjOxl8f+alH7AZHZg=="],
 
@@ -1429,9 +1433,13 @@
 
     "@parity/product-sdk-keys/@scure/sr25519": ["@scure/sr25519@2.4.0", "", { "dependencies": { "@noble/curves": "2.4.0", "@noble/hashes": "2.4.0" } }, "sha512-Xzpy/MuVqR8wNHrXrz6HHLqCI8nPirQmJEhOMabZ8jSrM6bQiDg+1xkUgw4+Kr7857u3xxQL/PfKFeav9rodZg=="],
 
-    "@parity/product-sdk-tx/@polkadot-labs/hdkd-helpers": ["@polkadot-labs/hdkd-helpers@0.0.30", "", { "dependencies": { "@noble/curves": "^2.2.0", "@noble/hashes": "^2.2.0", "@scure/base": "^2.2.0", "@scure/sr25519": "^1.0.0", "scale-ts": "^1.6.1" } }, "sha512-qWmmD6ayj14RenDuDFfjF3sHS7ObqPzwIIMPcSVoDeKFSeQV7RY0HwyhC5CG4i6FoguMzak2dbtjYpNN5XQiwQ=="],
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts": ["@parity/product-sdk-contracts@0.12.2", "", { "dependencies": { "@parity/product-sdk-address": "0.3.1", "@parity/product-sdk-errors": "0.3.0", "@parity/product-sdk-keys": "0.5.15", "@parity/product-sdk-logger": "0.1.2", "@parity/product-sdk-signer": "0.18.0", "@parity/product-sdk-tx": "0.5.15", "@parity/result": "0.2.0", "@polkadot-api/signers-common": "^0.4.0", "@polkadot-labs/hdkd-helpers": "^0.0.30", "polkadot-api": "^3.2.1", "viem": "^2.52.0" } }, "sha512-bmNLHJlHupWd4gN6wse5rfvxTmMlHXjhshVlgVdDaUwQy1x3a9F++iqYpU1ia4tLhHfWfBiVo1mcH+1LaEN1dw=="],
 
-    "@polkadot-api/cli/@polkadot-api/ink-contracts": ["@polkadot-api/ink-contracts@0.7.2", "", { "dependencies": { "@polkadot-api/metadata-builders": "0.15.2", "@polkadot-api/substrate-bindings": "0.21.2", "@polkadot-api/utils": "0.4.0" } }, "sha512-ipKLbaboWImnjO0TuqLJNDdzoC0tLUTvJ+XNKW0wWm1OM2cXX8X0nXfAfTGy14PdUkyKjLncoPNoqgbEhmAh/Q=="],
+    "@parity/product-sdk-reputation/@parity/product-sdk-errors": ["@parity/product-sdk-errors@0.3.0", "", {}, "sha512-nPYdes6PJ3CMpRGxr9tXfs8nD/SfEdc0F50howfVsKOB/7C6BQwevbqc8tWOvEX6REdNH78j/E43Zt+DCEUlVw=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx": ["@parity/product-sdk-tx@0.5.15", "", { "dependencies": { "@parity/product-sdk-errors": "0.3.0", "@parity/product-sdk-keys": "0.5.15", "@parity/product-sdk-logger": "0.1.2", "@parity/result": "0.2.0", "@polkadot-api/signers-common": "^0.4.0", "@polkadot-labs/hdkd-helpers": "^0.0.30", "polkadot-api": "^3.2.1" } }, "sha512-S5qnzaSCGyy1t0fgbEtfRXa4aLDGb93qqpyuKEjY1zwcDAjDOILFrYfMWOwhEV3eiosEO3S5tCzyffTaYNJw/A=="],
+
+    "@parity/product-sdk-tx/@polkadot-labs/hdkd-helpers": ["@polkadot-labs/hdkd-helpers@0.0.30", "", { "dependencies": { "@noble/curves": "^2.2.0", "@noble/hashes": "^2.2.0", "@scure/base": "^2.2.0", "@scure/sr25519": "^1.0.0", "scale-ts": "^1.6.1" } }, "sha512-qWmmD6ayj14RenDuDFfjF3sHS7ObqPzwIIMPcSVoDeKFSeQV7RY0HwyhC5CG4i6FoguMzak2dbtjYpNN5XQiwQ=="],
 
     "@polkadot-api/cli/@types/node": ["@types/node@26.6.5", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-uMzsv9stDdofIZBx4UGh4Z9ZgXnGC9seRDscilBcTHAeOFk67MZg/k9bWVfO+bk4qZmG+l52hRnLwUiH2LnJTg=="],
 
@@ -1440,12 +1448,6 @@
     "@polkadot-api/cli/rollup": ["rollup@4.64.10", "", { "dependencies": { "@types/estree": "1.0.9" }, "optionalDependencies": { "@napi-rs/lzma-linux-x64-gnu": "1.5.1", "@rollup/rollup-android-arm-eabi": "4.64.10", "@rollup/rollup-android-arm64": "4.64.10", "@rollup/rollup-darwin-arm64": "4.64.10", "@rollup/rollup-darwin-x64": "4.64.10", "@rollup/rollup-freebsd-arm64": "4.64.10", "@rollup/rollup-freebsd-x64": "4.64.10", "@rollup/rollup-linux-arm-gnueabihf": "4.64.10", "@rollup/rollup-linux-arm-musleabihf": "4.64.10", "@rollup/rollup-linux-arm64-gnu": "4.64.10", "@rollup/rollup-linux-arm64-musl": "4.64.10", "@rollup/rollup-linux-loong64-gnu": "4.64.10", "@rollup/rollup-linux-loong64-musl": "4.64.10", "@rollup/rollup-linux-ppc64-gnu": "4.64.10", "@rollup/rollup-linux-ppc64-musl": "4.64.10", "@rollup/rollup-linux-riscv64-gnu": "4.64.10", "@rollup/rollup-linux-riscv64-musl": "4.64.10", "@rollup/rollup-linux-s390x-gnu": "4.64.10", "@rollup/rollup-linux-x64-gnu": "4.64.10", "@rollup/rollup-linux-x64-musl": "4.64.10", "@rollup/rollup-openbsd-x64": "4.64.10", "@rollup/rollup-openharmony-arm64": "4.64.10", "@rollup/rollup-win32-arm64-msvc": "4.64.10", "@rollup/rollup-win32-ia32-msvc": "4.64.10", "@rollup/rollup-win32-x64-gnu": "4.64.10", "@rollup/rollup-win32-x64-msvc": "4.64.10", "fsevents": "~2.3.2" }, "bin": { "rollup": "dist/bin/rollup" } }, "sha512-8N52YH1B5JzBP+B1rkcBERG7rfRTGAM0RmUpyd76yyRfTljuG452GCNbVm6MPzs1+gXBha6Rw5/oHRFohOpfDg=="],
 
     "@polkadot-api/cli/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
-
-    "@polkadot-api/codegen/@polkadot-api/ink-contracts": ["@polkadot-api/ink-contracts@0.7.2", "", { "dependencies": { "@polkadot-api/metadata-builders": "0.15.2", "@polkadot-api/substrate-bindings": "0.21.2", "@polkadot-api/utils": "0.4.0" } }, "sha512-ipKLbaboWImnjO0TuqLJNDdzoC0tLUTvJ+XNKW0wWm1OM2cXX8X0nXfAfTGy14PdUkyKjLncoPNoqgbEhmAh/Q=="],
-
-    "@polkadot-api/ink-contracts/@polkadot-api/metadata-builders": ["@polkadot-api/metadata-builders@0.14.3", "", { "dependencies": { "@polkadot-api/substrate-bindings": "0.20.3", "@polkadot-api/utils": "0.4.0" } }, "sha512-m7CACsiqHzgVEh5WBZGkTV8AQ3CBQKR1YpPQMnlsJfCr/IkgKU0UyWM6WxCmBiReLFVkOfXMtGlpN8+GxpHmww=="],
-
-    "@polkadot-api/ink-contracts/@polkadot-api/substrate-bindings": ["@polkadot-api/substrate-bindings@0.20.3", "", { "dependencies": { "@noble/hashes": "^2.2.0", "@polkadot-api/utils": "0.4.0", "@scure/base": "^2.2.0", "scale-ts": "^1.6.1" } }, "sha512-9iqC71fx1ee9ld1NZV8PFime5vryi0kt1bKCSlvNgO6dqMc06sMZuZ8WPjOzWLCHiKHLuphdMs3rVBBaeCP3yg=="],
 
     "@polkadot-api/sdk-ink/@polkadot-api/substrate-bindings": ["@polkadot-api/substrate-bindings@0.19.0", "", { "dependencies": { "@noble/hashes": "^2.0.1", "@polkadot-api/utils": "0.3.0", "@scure/base": "^2.0.0", "scale-ts": "^1.6.1" } }, "sha512-IAQx1x+j4LehW3U/S2RQ+dyphFs8J2vj3drpzQeirJ1Z/drVylv/U+JGniiOqRCtEcVkIcVXfiCNR3oNTemmGA=="],
 
@@ -1533,8 +1535,6 @@
 
     "playwright/fsevents": ["fsevents@2.3.2", "", { "os": "darwin" }, "sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA=="],
 
-    "polkadot-api/@polkadot-api/ink-contracts": ["@polkadot-api/ink-contracts@0.7.2", "", { "dependencies": { "@polkadot-api/metadata-builders": "0.15.2", "@polkadot-api/substrate-bindings": "0.21.2", "@polkadot-api/utils": "0.4.0" } }, "sha512-ipKLbaboWImnjO0TuqLJNDdzoC0tLUTvJ+XNKW0wWm1OM2cXX8X0nXfAfTGy14PdUkyKjLncoPNoqgbEhmAh/Q=="],
-
     "public-encrypt/bn.js": ["bn.js@4.12.3", "", {}, "sha512-fGTi3gxV/23FTYdAoUtLYp6qySe2KE3teyZitipKNRuVYcBkoP/bB3guXN/XVKUe9mxCHXnc9C4ocyz8OmgN0g=="],
 
     "ripemd160/hash-base": ["hash-base@3.1.2", "", { "dependencies": { "inherits": "^2.0.4", "readable-stream": "^2.3.8", "safe-buffer": "^5.2.1", "to-buffer": "^1.2.1" } }, "sha512-Bb33KbowVTIj5s7Ked1OsqHUeCpz//tPwR+E2zJgJKo9Z5XolZ9b6bdUgjmYlwnWhoOQKoTd1TYToZGn5mAYOg=="],
@@ -1576,6 +1576,16 @@
     "@parity/product-sdk-keys/@polkadot-labs/hdkd-helpers/@scure/sr25519": ["@scure/sr25519@1.0.0", "", { "dependencies": { "@noble/curves": "~2.0.0", "@noble/hashes": "~2.0.0" } }, "sha512-b+uhK5akMINXZP95F3gJGcb5CMKYxf+q55fwMl0GoBwZDbWolmGNi1FrBSwuaZX5AhqS2byHiAueZgtDNpot2A=="],
 
     "@parity/product-sdk-keys/@scure/sr25519/@noble/curves": ["@noble/curves@2.4.0", "", { "dependencies": { "@noble/hashes": "2.4.0" } }, "sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-keys": ["@parity/product-sdk-keys@0.5.15", "", { "dependencies": { "@parity/product-sdk-address": "0.3.1", "@parity/product-sdk-crypto": "0.1.1", "@parity/product-sdk-local-storage": "0.3.31", "@parity/product-sdk-utils": "0.2.1", "@polkadot-api/signers-common": "^0.4.0", "@polkadot-labs/hdkd": "^0.0.28", "@polkadot-labs/hdkd-helpers": "^0.0.30", "@scure/sr25519": "^2.2.0", "polkadot-api": "^3.2.1" } }, "sha512-Kzib2ysQCXFEpwCm4srGSZOvbVT2MDOTiLwl60jppMdhiv2c+bQsUrsw34hO+PHnQFm+O5pO8juFoCmKLOHWtA=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-signer": ["@parity/product-sdk-signer@0.18.0", "", { "dependencies": { "@parity/product-sdk-address": "0.3.1", "@parity/product-sdk-errors": "0.3.0", "@parity/product-sdk-host": "0.37.2", "@parity/product-sdk-keys": "0.5.15", "@parity/product-sdk-logger": "0.1.2", "@parity/result": "0.2.0", "@polkadot-api/signers-common": "^0.4.0", "polkadot-api": "^3.2.1" } }, "sha512-r28SUihR/b1BuNNqlz/jRQfHAxg2LMStCOYgfKh16ACOHUqinAqP20+aneMgWkoSM2MHHLJ1LaSrtRxRY8cwFA=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@polkadot-labs/hdkd-helpers": ["@polkadot-labs/hdkd-helpers@0.0.30", "", { "dependencies": { "@noble/curves": "^2.2.0", "@noble/hashes": "^2.2.0", "@scure/base": "^2.2.0", "@scure/sr25519": "^1.0.0", "scale-ts": "^1.6.1" } }, "sha512-qWmmD6ayj14RenDuDFfjF3sHS7ObqPzwIIMPcSVoDeKFSeQV7RY0HwyhC5CG4i6FoguMzak2dbtjYpNN5XQiwQ=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@parity/product-sdk-keys": ["@parity/product-sdk-keys@0.5.15", "", { "dependencies": { "@parity/product-sdk-address": "0.3.1", "@parity/product-sdk-crypto": "0.1.1", "@parity/product-sdk-local-storage": "0.3.31", "@parity/product-sdk-utils": "0.2.1", "@polkadot-api/signers-common": "^0.4.0", "@polkadot-labs/hdkd": "^0.0.28", "@polkadot-labs/hdkd-helpers": "^0.0.30", "@scure/sr25519": "^2.2.0", "polkadot-api": "^3.2.1" } }, "sha512-Kzib2ysQCXFEpwCm4srGSZOvbVT2MDOTiLwl60jppMdhiv2c+bQsUrsw34hO+PHnQFm+O5pO8juFoCmKLOHWtA=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@polkadot-labs/hdkd-helpers": ["@polkadot-labs/hdkd-helpers@0.0.30", "", { "dependencies": { "@noble/curves": "^2.2.0", "@noble/hashes": "^2.2.0", "@scure/base": "^2.2.0", "@scure/sr25519": "^1.0.0", "scale-ts": "^1.6.1" } }, "sha512-qWmmD6ayj14RenDuDFfjF3sHS7ObqPzwIIMPcSVoDeKFSeQV7RY0HwyhC5CG4i6FoguMzak2dbtjYpNN5XQiwQ=="],
 
     "@parity/product-sdk-tx/@polkadot-labs/hdkd-helpers/@noble/curves": ["@noble/curves@2.2.0", "", { "dependencies": { "@noble/hashes": "2.2.0" } }, "sha512-T/BoHgFXirb0ENSPBquzX0rcjXeM6Lo892a2jlYJkqk83LqZx0l1Of7DzlKJ6jkpvMrkHSnAcgb5JegL8SeIkQ=="],
 
@@ -1637,10 +1647,6 @@
 
     "@polkadot-api/cli/rollup/@types/estree": ["@types/estree@1.0.9", "", {}, "sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg=="],
 
-    "@polkadot-api/ink-contracts/@polkadot-api/substrate-bindings/@noble/hashes": ["@noble/hashes@2.2.0", "", {}, "sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg=="],
-
-    "@polkadot-api/ink-contracts/@polkadot-api/substrate-bindings/@scure/base": ["@scure/base@2.2.0", "", {}, "sha512-b8XEupJibegiXV+tDUseI8oLQc8ei3d/4Jkb2RpbHh3MfE054ov3uIz2dhFkB3FI8iwYkEh0gGCApkrYggkPNg=="],
-
     "@polkadot-api/sdk-ink/@polkadot-api/substrate-bindings/@noble/hashes": ["@noble/hashes@2.2.0", "", {}, "sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg=="],
 
     "@polkadot-api/sdk-ink/@polkadot-api/substrate-bindings/@polkadot-api/utils": ["@polkadot-api/utils@0.3.0", "", {}, "sha512-rTMURmpv8bU8DRP/h2qLDQd3aENEH8hCokPcvmWdcgpbY9G2nSRKTv6HyOHYrkgsnoGMAYRdkyhFvFwHaum+Rg=="],
@@ -1687,6 +1693,32 @@
 
     "@parity/product-sdk-keys/@polkadot-labs/hdkd-helpers/@scure/sr25519/@noble/hashes": ["@noble/hashes@2.0.1", "", {}, "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw=="],
 
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-keys/@parity/product-sdk-local-storage": ["@parity/product-sdk-local-storage@0.3.31", "", { "dependencies": { "@parity/product-sdk-host": "0.37.2", "@parity/product-sdk-logger": "0.1.2" } }, "sha512-daSFIsO0NEl4HvnXU8LL4+WhQWavSErlm+49EibLB0y+rys325sPmQq7vamZKk8UlAJYbFT4dJ6gfQzZfYdoxg=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-keys/@polkadot-labs/hdkd": ["@polkadot-labs/hdkd@0.0.28", "", { "dependencies": { "@polkadot-labs/hdkd-helpers": "~0.0.29" } }, "sha512-LpdqtQRpcgZQ5Mr8J0ddMA5ZufsbI4W3KuJkVdoYMnSmWs4179LigDb1rTYAOtyCg2jWUjf7rWP0mGxQQvNrHw=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-keys/@scure/sr25519": ["@scure/sr25519@2.4.0", "", { "dependencies": { "@noble/curves": "2.4.0", "@noble/hashes": "2.4.0" } }, "sha512-Xzpy/MuVqR8wNHrXrz6HHLqCI8nPirQmJEhOMabZ8jSrM6bQiDg+1xkUgw4+Kr7857u3xxQL/PfKFeav9rodZg=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-signer/@parity/product-sdk-host": ["@parity/product-sdk-host@0.37.2", "", { "dependencies": { "@parity/product-sdk-descriptors": "0.17.0", "@parity/product-sdk-errors": "0.3.0", "@parity/product-sdk-logger": "0.1.2", "@parity/result": "0.2.0", "@parity/truapi": "^0.33.0", "@polkadot-api/json-rpc-provider": "^0.2.0", "@polkadot-api/signers-common": "^0.4.0", "@polkadot-api/substrate-bindings": "^0.21.2", "@polkadot-api/tx-creator": "^0.2.0", "neverthrow": "^8.2.0", "polkadot-api": "^3.2.1" } }, "sha512-m1Dc9ZIYS/s/ItE4EzOUPCtuRptmjU2msoL/P+xEPodsAt07HjZmSDw9959KoSGqjzQs3NwE8zzrQrRxhNWfJQ=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@polkadot-labs/hdkd-helpers/@noble/curves": ["@noble/curves@2.2.0", "", { "dependencies": { "@noble/hashes": "2.2.0" } }, "sha512-T/BoHgFXirb0ENSPBquzX0rcjXeM6Lo892a2jlYJkqk83LqZx0l1Of7DzlKJ6jkpvMrkHSnAcgb5JegL8SeIkQ=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@polkadot-labs/hdkd-helpers/@noble/hashes": ["@noble/hashes@2.2.0", "", {}, "sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@polkadot-labs/hdkd-helpers/@scure/base": ["@scure/base@2.2.0", "", {}, "sha512-b8XEupJibegiXV+tDUseI8oLQc8ei3d/4Jkb2RpbHh3MfE054ov3uIz2dhFkB3FI8iwYkEh0gGCApkrYggkPNg=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@parity/product-sdk-keys/@parity/product-sdk-local-storage": ["@parity/product-sdk-local-storage@0.3.31", "", { "dependencies": { "@parity/product-sdk-host": "0.37.2", "@parity/product-sdk-logger": "0.1.2" } }, "sha512-daSFIsO0NEl4HvnXU8LL4+WhQWavSErlm+49EibLB0y+rys325sPmQq7vamZKk8UlAJYbFT4dJ6gfQzZfYdoxg=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@parity/product-sdk-keys/@polkadot-labs/hdkd": ["@polkadot-labs/hdkd@0.0.28", "", { "dependencies": { "@polkadot-labs/hdkd-helpers": "~0.0.29" } }, "sha512-LpdqtQRpcgZQ5Mr8J0ddMA5ZufsbI4W3KuJkVdoYMnSmWs4179LigDb1rTYAOtyCg2jWUjf7rWP0mGxQQvNrHw=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@parity/product-sdk-keys/@scure/sr25519": ["@scure/sr25519@2.4.0", "", { "dependencies": { "@noble/curves": "2.4.0", "@noble/hashes": "2.4.0" } }, "sha512-Xzpy/MuVqR8wNHrXrz6HHLqCI8nPirQmJEhOMabZ8jSrM6bQiDg+1xkUgw4+Kr7857u3xxQL/PfKFeav9rodZg=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@polkadot-labs/hdkd-helpers/@noble/curves": ["@noble/curves@2.2.0", "", { "dependencies": { "@noble/hashes": "2.2.0" } }, "sha512-T/BoHgFXirb0ENSPBquzX0rcjXeM6Lo892a2jlYJkqk83LqZx0l1Of7DzlKJ6jkpvMrkHSnAcgb5JegL8SeIkQ=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@polkadot-labs/hdkd-helpers/@noble/hashes": ["@noble/hashes@2.2.0", "", {}, "sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@polkadot-labs/hdkd-helpers/@scure/base": ["@scure/base@2.2.0", "", {}, "sha512-b8XEupJibegiXV+tDUseI8oLQc8ei3d/4Jkb2RpbHh3MfE054ov3uIz2dhFkB3FI8iwYkEh0gGCApkrYggkPNg=="],
+
     "@polkadot-api/sdk-ink/viem/ox/eventemitter3": ["eventemitter3@5.0.1", "", {}, "sha512-GWkBvjiSZK87ELrYOSESUYeVIc9mvLLf/nXalMOS5dYrgZq9o5OVkbZAVM06CVxYsCwH9BDZFPlQTlPA1j4ahA=="],
 
     "@substrate/light-client-extension-helpers/@polkadot-api/observable-client/@polkadot-api/substrate-bindings/@noble/hashes": ["@noble/hashes@1.8.0", "", {}, "sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A=="],
@@ -1699,6 +1731,20 @@
 
     "write-package/read-pkg/normalize-package-data/hosted-git-info": ["hosted-git-info@7.0.2", "", { "dependencies": { "lru-cache": "^10.0.1" } }, "sha512-puUZAUKT5m8Zzvs72XWy3HtvVbTWljRE66cP60bxJzAqf2DgICo7lYTY2IHUmLnNpjYvw5bvmoHvPc0QO2a62w=="],
 
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-keys/@parity/product-sdk-local-storage/@parity/product-sdk-host": ["@parity/product-sdk-host@0.37.2", "", { "dependencies": { "@parity/product-sdk-descriptors": "0.17.0", "@parity/product-sdk-errors": "0.3.0", "@parity/product-sdk-logger": "0.1.2", "@parity/result": "0.2.0", "@parity/truapi": "^0.33.0", "@polkadot-api/json-rpc-provider": "^0.2.0", "@polkadot-api/signers-common": "^0.4.0", "@polkadot-api/substrate-bindings": "^0.21.2", "@polkadot-api/tx-creator": "^0.2.0", "neverthrow": "^8.2.0", "polkadot-api": "^3.2.1" } }, "sha512-m1Dc9ZIYS/s/ItE4EzOUPCtuRptmjU2msoL/P+xEPodsAt07HjZmSDw9959KoSGqjzQs3NwE8zzrQrRxhNWfJQ=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-keys/@scure/sr25519/@noble/curves": ["@noble/curves@2.4.0", "", { "dependencies": { "@noble/hashes": "2.4.0" } }, "sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-signer/@parity/product-sdk-host/@parity/product-sdk-descriptors": ["@parity/product-sdk-descriptors@0.17.0", "", { "dependencies": { "polkadot-api": "^3.2.1" }, "peerDependencies": { "@parity/trinity-stack": "^0.4.0" }, "optionalPeers": ["@parity/trinity-stack"] }, "sha512-Fh1abfRUNISnwgFCZuNdDswc46L4FkYqsI18bIUUYOYINXGkQXsh67wwhPB3sjPXTmujFiFGnty1Oqq7Giv62g=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@parity/product-sdk-keys/@parity/product-sdk-local-storage/@parity/product-sdk-host": ["@parity/product-sdk-host@0.37.2", "", { "dependencies": { "@parity/product-sdk-descriptors": "0.17.0", "@parity/product-sdk-errors": "0.3.0", "@parity/product-sdk-logger": "0.1.2", "@parity/result": "0.2.0", "@parity/truapi": "^0.33.0", "@polkadot-api/json-rpc-provider": "^0.2.0", "@polkadot-api/signers-common": "^0.4.0", "@polkadot-api/substrate-bindings": "^0.21.2", "@polkadot-api/tx-creator": "^0.2.0", "neverthrow": "^8.2.0", "polkadot-api": "^3.2.1" } }, "sha512-m1Dc9ZIYS/s/ItE4EzOUPCtuRptmjU2msoL/P+xEPodsAt07HjZmSDw9959KoSGqjzQs3NwE8zzrQrRxhNWfJQ=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@parity/product-sdk-keys/@scure/sr25519/@noble/curves": ["@noble/curves@2.4.0", "", { "dependencies": { "@noble/hashes": "2.4.0" } }, "sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew=="],
+
     "write-package/read-pkg/normalize-package-data/hosted-git-info/lru-cache": ["lru-cache@10.4.3", "", {}, "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-contracts/@parity/product-sdk-keys/@parity/product-sdk-local-storage/@parity/product-sdk-host/@parity/product-sdk-descriptors": ["@parity/product-sdk-descriptors@0.17.0", "", { "dependencies": { "polkadot-api": "^3.2.1" }, "peerDependencies": { "@parity/trinity-stack": "^0.4.0" }, "optionalPeers": ["@parity/trinity-stack"] }, "sha512-Fh1abfRUNISnwgFCZuNdDswc46L4FkYqsI18bIUUYOYINXGkQXsh67wwhPB3sjPXTmujFiFGnty1Oqq7Giv62g=="],
+
+    "@parity/product-sdk-reputation/@parity/product-sdk-tx/@parity/product-sdk-keys/@parity/product-sdk-local-storage/@parity/product-sdk-host/@parity/product-sdk-descriptors": ["@parity/product-sdk-descriptors@0.17.0", "", { "dependencies": { "polkadot-api": "^3.2.1" }, "peerDependencies": { "@parity/trinity-stack": "^0.4.0" }, "optionalPeers": ["@parity/trinity-stack"] }, "sha512-Fh1abfRUNISnwgFCZuNdDswc46L4FkYqsI18bIUUYOYINXGkQXsh67wwhPB3sjPXTmujFiFGnty1Oqq7Giv62g=="],
   }
 }

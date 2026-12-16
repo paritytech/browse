@@ -1,10 +1,20 @@
 import { memo, useEffect, useState } from 'preact/compat'
 
 import { nameWithTld } from '@parity/browse-sdk'
-import { ArrowUpRight, Bookmark, Share2, Star } from 'lucide-preact'
+import {
+  ArrowBigDown,
+  ArrowBigUp,
+  ArrowUpRight,
+  Award,
+  Bookmark,
+  Share2,
+  Star
+} from 'lucide-preact'
 
 import { BubbleBurst } from './bubble-burst'
 import { NETWORK } from '../../lib/config'
+import { type HonourStage } from '../../lib/honour-status'
+import { HONOUR_DEFAULT_SCORE } from '../../state/apps/honour'
 import { useIconBlob } from '../../state/apps/icon'
 import { type AppCertificate, type AppEntry, displayName } from '../../state/apps/types'
 import { CertificateBadge } from '../certificate-badge'
@@ -32,6 +42,13 @@ function stackedDomain(app: AppEntry): string | null {
   return domain
 }
 
+/** The Honour score the chain stores, signed. A missing score reads as the pallet's default. */
+function formatHonour(net: number | undefined): string {
+  const score = net ?? HONOUR_DEFAULT_SCORE
+  if (score > 0) return `+${score}`
+  return score < 0 ? `−${-score}` : '0'
+}
+
 interface ProductCardProps {
   app: AppEntry
   index: number
@@ -56,6 +73,28 @@ interface ProductCardProps {
   onShare?: (app: AppEntry) => void
   onClickAttestation?: () => void
   onClickCertificate?: (certificate: AppCertificate) => void
+  /** The direction the user voted, shown as the filled arrow. */
+  honourVote?: 1 | -1 | 0
+  /** The host's sheet is open: the vote dims. */
+  honourPending?: boolean
+  /** A vote or clear is on its way, so the arrows wait. */
+  honourBusy?: boolean
+  /** The vote is submitted but in no block yet: its arrow shows faintly. */
+  honourRecording?: boolean
+  /** Where this page's latest press is, and when each stage showed, for tests. */
+  honourStage?: { stage: HonourStage; at: Partial<Record<HonourStage, number>> }
+  /** Why the user cannot vote, shown on the arrows; they stay disabled while set. */
+  honourUnavailable?: string
+  /** Replaces the recommend button with an up and down vote when set. */
+  onHonourVote?: (direction: 1 | -1) => void
+}
+
+/** The stage attributes on the vote group, which the lab's scenarios wait on. */
+function stageAttributes(stage: ProductCardProps['honourStage']): Record<string, string | number> {
+  if (!stage) return {}
+  const attributes: Record<string, string | number> = { 'data-honour-stage': stage.stage }
+  for (const [name, at] of Object.entries(stage.at)) attributes[`data-honour-stage-at-${name}`] = at
+  return attributes
 }
 
 export const ProductCard = memo(function ProductCard({
@@ -72,7 +111,14 @@ export const ProductCard = memo(function ProductCard({
   onBookmark,
   onShare,
   onClickAttestation,
-  onClickCertificate
+  onClickCertificate,
+  honourVote = 0,
+  honourPending = false,
+  honourBusy = false,
+  honourRecording = false,
+  honourStage,
+  honourUnavailable,
+  onHonourVote
 }: ProductCardProps) {
   const instant = index < 0
   const delay = instant ? 0 : Math.min(index * 100, 700)
@@ -113,6 +159,7 @@ export const ProductCard = memo(function ProductCard({
       class={`product-card${instant ? ' product-card--instant' : ''}${isPlaceholder ? ' product-card--placeholder' : ''}`}
       style={`animation-delay: ${delay}ms`}
       data-label={isPlaceholder ? undefined : app.label}
+      data-testid={isPlaceholder ? undefined : `app-card-${app.label}`}
       title={`${isPlaceholder ? 'Go to' : 'Open'} ${nameWithTld(app.label, NETWORK.TLD)}`}
       tabIndex={0}
       onClick={() => onClick(app.label)}
@@ -198,7 +245,63 @@ export const ProductCard = memo(function ProductCard({
           </span>
           {showActions && (
             <div class='product-card__footer-end'>
-              {onClickAttestation && (
+              {!onHonourVote && app.honour !== undefined && (
+                <span
+                  class='product-card__honour'
+                  title={`Honour ${formatHonour(app.honour)}`}
+                  aria-label={`Honour ${formatHonour(app.honour)}`}
+                >
+                  <Award size={14} />
+                  {formatHonour(app.honour)}
+                </span>
+              )}
+              {onHonourVote && (
+                <span
+                  class={`product-card__vote${honourPending ? ' product-card__vote--pending' : ''}${honourRecording ? ' product-card__vote--recording' : ''}`}
+                  role='group'
+                  aria-label={
+                    honourUnavailable
+                      ? `Honour ${formatHonour(app.honour)}: ${honourUnavailable}`
+                      : `Honour ${formatHonour(app.honour)}`
+                  }
+                  aria-busy={honourBusy}
+                  title={honourUnavailable}
+                  {...stageAttributes(honourStage)}
+                >
+                  <button
+                    class={`product-card__vote-button${honourVote === 1 ? ' product-card__vote-button--up' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onHonourVote(1)
+                    }}
+                    disabled={honourPending || honourBusy || !!honourUnavailable}
+                    aria-label='Honour'
+                    aria-pressed={honourVote === 1}
+                    title={honourUnavailable}
+                    data-testid='honour-up'
+                  >
+                    <ArrowBigUp size={18} fill={honourVote === 1 ? 'currentColor' : 'none'} />
+                  </button>
+                  <span class='product-card__vote-score' data-testid='honour-score'>
+                    {formatHonour(app.honour)}
+                  </span>
+                  <button
+                    class={`product-card__vote-button${honourVote === -1 ? ' product-card__vote-button--down' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onHonourVote(-1)
+                    }}
+                    disabled={honourPending || honourBusy || !!honourUnavailable}
+                    aria-label='Dishonour'
+                    aria-pressed={honourVote === -1}
+                    title={honourUnavailable}
+                    data-testid='honour-down'
+                  >
+                    <ArrowBigDown size={18} fill={honourVote === -1 ? 'currentColor' : 'none'} />
+                  </button>
+                </span>
+              )}
+              {onClickAttestation && !onHonourVote && (
                 <span class='product-card__upvote-wrap'>
                   {/* The goo lives OUTSIDE the button: upvote-pop's transform makes
                       the button a stacking context, which would pull a z-index'd

@@ -10,6 +10,8 @@ export interface LabelEntry {
   iconCid: string | null
   contentHash: string | null
   attestationCount: number | null
+  /** Net Honour score, present only when somebody voted on the product. */
+  honour?: number
   hasUserAttested: boolean
   certificates?: AppCertificate[]
   fetchedAt?: number
@@ -35,6 +37,31 @@ export async function upsertLabel(entry: LabelEntry): Promise<void> {
     all[idx] = { ...all[idx], ...entry }
   }
   await createOrUpdateLabels(all)
+}
+
+/** Set the cached Honour of one label. An absent score clears it. */
+export async function updateHonour(label: string, honour: number | undefined): Promise<void> {
+  const labels = await readLabels()
+  const idx = labels.findIndex((l) => l.label === label)
+  if (idx === -1) return
+  labels[idx] = { ...labels[idx], honour }
+  await createOrUpdateLabels(labels)
+}
+
+/** Set the cached Honour of several labels in one write. */
+export async function updateHonours(
+  honours: ReadonlyMap<string, { net?: number } | undefined>
+): Promise<void> {
+  const labels = await readLabels()
+  let changed = false
+  for (let i = 0; i < labels.length; i++) {
+    const fresh = honours.get(labels[i].label)
+    if (fresh === undefined && !honours.has(labels[i].label)) continue
+    if (labels[i].honour === fresh?.net) continue
+    labels[i] = { ...labels[i], honour: fresh?.net }
+    changed = true
+  }
+  if (changed) await createOrUpdateLabels(labels)
 }
 
 export async function updateAttestationCount(
