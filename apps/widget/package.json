@@ -7,10 +7,10 @@
   "scripts": {
     "dev": "vite",
     "dev:paseo": "APP_DEBUG=true NETWORK_GENESIS_HASH=0x4349b00e54897e21196fd331015fc5be0f14e118beb0375ed2bb1793737bb57a vite --port 3001",
-    "dev:previewnet": "APP_DEBUG=true NETWORK_GENESIS_HASH=0xbac97e23fc8f4bccae72a98f8aeb2bcab20bf755862304e4b46ad6473456e896 vite --port 3001",
+    "dev:previewnet": "APP_DEBUG=true NETWORK_GENESIS_HASH=0xd1b65979ef248fb2a94798ed0c3872976e6055c19e8348068cc095e98cd7dadb vite --port 3001",
     "dev:host": "bun run dev:host:previewnet",
     "dev:host:paseo": "APP_TRUAPI_BRIDGE_PORT=${APP_TRUAPI_BRIDGE_PORT:-9956} APP_DEBUG=true NETWORK_GENESIS_HASH=0x4349b00e54897e21196fd331015fc5be0f14e118beb0375ed2bb1793737bb57a truapi-host dev --network paseo-next-v2 --port ${APP_TRUAPI_BRIDGE_PORT:-9956} --app-port ${DEV_PORT:-3001} -- vite --port ${DEV_PORT:-3001} --strictPort",
-    "dev:host:previewnet": "APP_TRUAPI_BRIDGE_PORT=${APP_TRUAPI_BRIDGE_PORT:-9956} APP_DEBUG=true NETWORK_GENESIS_HASH=0xbac97e23fc8f4bccae72a98f8aeb2bcab20bf755862304e4b46ad6473456e896 truapi-host dev --network previewnet --port ${APP_TRUAPI_BRIDGE_PORT:-9956} --app-port ${DEV_PORT:-3001} -- vite --port ${DEV_PORT:-3001} --strictPort",
+    "dev:host:previewnet": "APP_TRUAPI_BRIDGE_PORT=${APP_TRUAPI_BRIDGE_PORT:-9956} APP_DEBUG=true NETWORK_GENESIS_HASH=0xd1b65979ef248fb2a94798ed0c3872976e6055c19e8348068cc095e98cd7dadb truapi-host dev --network previewnet --port ${APP_TRUAPI_BRIDGE_PORT:-9956} --app-port ${DEV_PORT:-3001} -- vite --port ${DEV_PORT:-3001} --strictPort",
     "build": "vite build --outDir ../registry/dist/widget --emptyOutDir",
     "preview": "vite preview --outDir ../registry/dist/widget",
     "lint": "eslint src/",

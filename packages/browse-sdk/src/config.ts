@@ -51,7 +51,7 @@ export const PASEONEXTV2_ASSETHUB_GENESIS =
   '0x4349b00e54897e21196fd331015fc5be0f14e118beb0375ed2bb1793737bb57a' as const
 
 export const PREVIEWNET_ASSETHUB_GENESIS =
-  '0xbac97e23fc8f4bccae72a98f8aeb2bcab20bf755862304e4b46ad6473456e896' as const
+  '0xd1b65979ef248fb2a94798ed0c3872976e6055c19e8348068cc095e98cd7dadb' as const
 
 export const KNOWN_NETWORKS = {
   [PASEONEXTV2_ASSETHUB_GENESIS]: {
@@ -105,8 +105,7 @@ export const KNOWN_NETWORKS = {
     // attestation-protocol 1.0.0, CREATE3 through the factory above.
     SCHEMA_REGISTRY: '0x90e2a80f6c59C2e1cbd0Be50f60bA56bae4ADE97',
     ATTESTATION_SERVICE: '0xA722702956694BFF0Ad6689df0505C3e357Bf0F1',
-    // The identity-bound resolver, salt 2.1.1; 0xAca17c25… holds the src/
-    // build here since the 2026-09-21 recovery (see evm/deployments.json).
+    // The identity-bound resolver, at salt 2.1.1 (see evm/deployments.json).
     ATTESTATION_INDEX_RESOLVER: ['0xE5c4C005093828e12bB0A427A74ECAe1601218b6'],
     TRUSTED_ATTESTER_RESOLVER: '0x8326c11a76Dda4702046e92f73C0ea7E698560a2',
     TRUSTED_ATTESTER: '0x35Cdb23fF7fc86E8DCcd577CA309bFEA9c978D20',
@@ -114,11 +113,12 @@ export const KNOWN_NETWORKS = {
     PRIMARY_WEB_DOMAIN: 'testnet.li',
     SECONDARY_WEB_DOMAIN: 'testnet.li',
     SNAPSHOT_POINTER_DOMAIN: 'browse.testnet',
-    // Registered against the 2.1.1 resolver. Ids 1 to 5 are wrong or stale.
-    SCHEMA_ID: [6n],
+    // Registered against the 2.1.1 resolver. The registry counts from 1 again
+    // since the previewnet reset.
+    SCHEMA_ID: [1n],
     COMPLIANCE_SCHEMA_ID: 2n,
     ASSETHUB_RPCS: ['wss://previewnet.substrate.dev/asset-hub'],
-    PEOPLE_GENESIS: '0x55e3e689ecfa9d2fffcf7d309b8011956671493982230bfd0420c683542249e9',
+    PEOPLE_GENESIS: '0xecea028827948b1342f8af9d44c0022e7c3e048ec6d34628e3547a18f5c32625',
     PEOPLE_RPCS: ['wss://previewnet.substrate.dev/people'],
     BULLETIN_RPCS: ['wss://previewnet.substrate.dev/bulletin']
   }
