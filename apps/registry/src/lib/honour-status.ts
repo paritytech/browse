@@ -31,8 +31,11 @@ export interface HonourPress {
   action: HonourAction
   /** The direction the user's vote had before the press. */
   previous: KnownDirection
-  /** The score the card showed before the press. */
-  baseline: HonourShown | undefined
+  /**
+   * The score the card showed before the press. Absent for a press Browse first
+   * saw in a block, because the cached score can already include it.
+   */
+  baseline?: HonourShown
   stage: HonourStage
   /** When each stage first showed, in milliseconds since the Unix epoch. */
   stagedAt: Partial<Record<HonourStage, number>>
@@ -86,7 +89,7 @@ export const STALE_END_MS = 5_000
 export function pressSubmitted(
   session: HonourSession,
   action: HonourAction,
-  baseline: HonourShown | undefined,
+  baseline: HonourShown,
   now: number
 ): HonourSession {
   return {
@@ -111,13 +114,13 @@ function staged(press: HonourPress, stage: HonourStage, now: number): HonourPres
 /**
  * Apply one status from the host to a label's session state.
  *
- * `current` is the label's finalized Honour, which stands in for the score
- * before a press this page did not make.
+ * `current` is the label's cached score, which stands in for the score before a
+ * pending press this page did not make.
  */
 export function applyHonourStatus(
   session: HonourSession,
   status: HostHonourStatusSubscribeItem,
-  current: HonourShown | undefined,
+  current: HonourShown,
   now: number
 ): { session: HonourSession; effects: HonourEffects } {
   const press = session.press
@@ -144,11 +147,11 @@ export function applyHonourStatus(
         press && pressInFlight(session) && sameAction(press.action, action)
           ? press
           : {
-              // A press from before a reload: its score before is not known,
-              // so the finalized one stands in, and it does not toast.
+              // A press from before a reload, which does not toast. Only while
+              // it is pending does the cached score come from before it.
               action,
               previous: session.direction,
-              baseline: current,
+              ...(status.tag === 'Pending' ? { baseline: current } : {}),
               stage: 'pending',
               stagedAt: {},
               local: false,
@@ -245,7 +248,7 @@ export function shownHonour(
   readBlock: number | undefined
 ): HonourShown | undefined {
   const press = session.press
-  if (!press || press.block === undefined) return undefined
+  if (!press?.baseline || press.block === undefined) return undefined
   if (press.stage !== 'inblock' && press.stage !== 'done') return undefined
   if (readBlock !== undefined && readBlock >= press.block) return undefined
   return withAction(press.baseline, press.previous, press.action)

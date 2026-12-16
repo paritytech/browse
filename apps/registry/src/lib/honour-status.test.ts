@@ -252,6 +252,16 @@ describe('following a vote works', () => {
     expect(effects[1]?.announce).toBe(false)
     expect(shownHonour(session, undefined)).toEqual({ net: 2 })
   })
+
+  // The cached score can already include a vote that was in a block before the reload.
+  test('shows the read score for a press from before a reload first seen in a block', () => {
+    // When
+    const { session } = run(UNVOTED, [inBlock(UP)])
+
+    // Then
+    expect(session.press?.block).toBe(100)
+    expect(shownHonour(session, undefined)).toBeUndefined()
+  })
 })
 
 describe('following a vote fails', () => {
