@@ -52,9 +52,9 @@ const honourFixtureLabels: string =
  * Bare labels shown as cards while the catalog of the network has no app.
  *
  * Local Honour vote build only: the cards exist so there is something to vote
- * on. Their votes and scores are real; only the listing is not. A network with
- * a published app shows none of them. Set `APP_HONOUR_FIXTURE_LABELS` to a
- * comma-separated list, such as `chess,notes`.
+ * on. Votes on them and their scores are real, the listing is not. A network
+ * with a listed app that has content shows none of them. Set
+ * `APP_HONOUR_FIXTURE_LABELS` to a comma-separated list, such as `chess,notes`.
  */
 export const HONOUR_FIXTURE_LABELS: ReadonlySet<string> = new Set(
   honourFixtureLabels

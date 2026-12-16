@@ -17,7 +17,7 @@ import { knownCertificateAuthorities } from '../certificate-authorities/queries'
 
 const ALL_APPS_KEY = ['apps', 'all'] as const
 const LABELS_KEY = ['labels', 'db'] as const
-/** Bumped on every Honour read of the cards on screen, so each card renders with it. */
+/** Count of Honour watch reads. A card whose press is in a block renders again on each. */
 const HONOUR_READ_KEY = ['honour', 'read'] as const
 
 /** Subscribe to the full labels DB as a Map. */

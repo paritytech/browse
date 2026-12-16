@@ -8,7 +8,7 @@ const { labelToApp } = await import('./types')
 
 const FIXTURES: ReadonlySet<string> = new Set(['fixture-app'])
 
-/** A cached label; sync marks one the Publisher does not list as not published. */
+/** A cached label. Sync marks one the Publisher does not list as not published. */
 const entry = (label: string, contentHash: string | null, published: boolean): LabelEntry => ({
   label,
   name: null,
@@ -26,7 +26,7 @@ const labels = (...entries: LabelEntry[]) =>
 const app = (label: string, honour: number) =>
   labelToApp({ ...entry(label, '0xabc', true), honour })
 
-describe('fixture labels work', () => {
+describe('fixture label works', () => {
   test('shows a fixture label on a network with no app, with content or without', () => {
     // When
     const bare = materialize(labels(entry('fixture-app', null, false)), FIXTURES)
