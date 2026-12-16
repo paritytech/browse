@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ProductCard } from './index'
 import { readHonourVotes, writeHonourVotes } from '../../db/honour-votes'
 import { useEvent } from '../../hooks/use-event'
+import { hiddenLog } from '../../lib/debug'
 import {
   applyHonourStatus,
   type HonourSession,
@@ -48,12 +49,7 @@ import { useToast } from '../toast/context'
 const HONOUR_SESSION_KEY = ['honour', 'session'] as const
 type HonourSessions = Record<string, HonourSession>
 const NO_SESSION: HonourSession = { direction: 0 }
-/**
- * The labels Browse cast an Honour vote on that may still hold it. A card
- * follows the host's status from its first render only for these: for any other
- * label the host has nothing from this product, and each follow on a paired
- * host is a request to the phone.
- */
+/** The labels Browse voted on, as `db/honour-votes` stores them. */
 const HONOUR_VOTES_KEY = ['honour', 'votes'] as const
 
 /**
@@ -153,9 +149,15 @@ export function ProductCardWithAttestation({
     staleTime: Infinity
   })
   const session = honourSessions[app.label] ?? NO_SESSION
-  // Each Honour read renders the card again, so a press gives way to the score
-  // read from its block on.
-  useQuery({ queryKey: HONOUR_READ_KEY, queryFn: () => 0, initialData: 0, staleTime: Infinity })
+  // Each watch read renders the card again while a block includes its press, so
+  // the card switches from the press to the score read from that block on.
+  useQuery({
+    queryKey: HONOUR_READ_KEY,
+    queryFn: () => 0,
+    initialData: 0,
+    staleTime: Infinity,
+    notifyOnChangeProps: () => (sessionNow().press?.block === undefined ? [] : ['data'])
+  })
   const { data: votedLabels } = useQuery<string[]>({
     queryKey: HONOUR_VOTES_KEY,
     queryFn: readHonourVotes,
@@ -201,9 +203,16 @@ export function ProductCardWithAttestation({
       [app.label]: next
     }))
   // Adds or removes this label in the labels Browse voted on. Each update
-  // changes one label, so a changed list differs in length.
+  // changes one label, so a changed list differs in length. A list that could
+  // not be read stays as stored rather than being overwritten.
   const updateVotes = async (update: (labels: string[]) => string[]) => {
-    const labels = queryClient.getQueryData<string[]>(HONOUR_VOTES_KEY) ?? (await readHonourVotes())
+    try {
+      await queryClient.ensureQueryData({ queryKey: HONOUR_VOTES_KEY, queryFn: readHonourVotes })
+    } catch (err) {
+      hiddenLog(`Honour votes of Browse unreadable: ${err}`, 'warn')
+      return
+    }
+    const labels = queryClient.getQueryData<string[]>(HONOUR_VOTES_KEY) ?? []
     const next = update(labels)
     if (next.length === labels.length) return
     queryClient.setQueryData(HONOUR_VOTES_KEY, next)
@@ -221,8 +230,7 @@ export function ProductCardWithAttestation({
       return
     }
     setSession(next)
-    // No status, or a final clear, leaves no vote of Browse's to follow after a reload.
-    if (status.tag === 'None' || (status.tag === 'Done' && status.value.action.tag === 'Clear')) {
+    if (effects.forget) {
       void updateVotes((labels) => labels.filter((label) => label !== app.label))
     }
     const name = app.name ?? app.label
@@ -240,10 +248,14 @@ export function ProductCardWithAttestation({
     if (pressInFlight(sessionNow())) followAgain(HOST_POLL_MS)
   })
 
-  // Follow the status of this product's latest vote on the label: from the
-  // first render for a label Browse voted on, to pick up a vote cast before a
-  // reload, and after every press.
-  const following = honourWatch > 0 || votedLabels?.includes(app.label) === true
+  // Follow the status of this product's latest vote on the label: after every
+  // press, and on mount for a label Browse voted on whose vote this session has
+  // not seen finish, to pick up a vote cast before a reload.
+  const followsOnMount =
+    isSignedIn &&
+    votedLabels?.includes(app.label) === true &&
+    (!(app.label in honourSessions) || pressInFlight(session))
+  const following = honourWatch > 0 || followsOnMount
   useEffect(() => {
     if (!following) return
     let stop: (() => void) | null = null
@@ -267,7 +279,7 @@ export function ProductCardWithAttestation({
   const pressed = (action: HonourAction) => {
     const before = sessionNow()
     // The score before the press: the one an earlier press still shows, which
-    // the catalog may not hold yet, or else the catalog's.
+    // the catalog may not have yet, or else the catalog's.
     const baseline = shownHonour(before, honourBlockOf(app.label)) ?? catalogHonour(app)
     setSession(pressSubmitted(before, action, baseline, Date.now()))
     void updateVotes((labels) => [...new Set([...labels, app.label])])

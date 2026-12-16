@@ -4,8 +4,8 @@
  * The host answers a press as soon as it registers the vote, then reports its
  * status: pending, in a block, done (finalized) or failed. Finality takes much
  * longer than a block, so the card shows the vote as counted once it is in a
- * block, and shows the score the chain holds once Browse reads a block that
- * holds the press.
+ * block, and shows the chain's score once Browse reads a block that includes
+ * the press.
  *
  * Everything here is pure. Each label's state lives in the session, not in a
  * card, so a card that unmounts and comes back picks up where it was, and a
@@ -28,11 +28,6 @@ export type HonourStage = 'submitted' | 'pending' | 'inblock' | 'done' | 'failed
 
 /** A vote or clear the host submitted, and what Browse knows of it. */
 export interface HonourPress {
-  /**
-   * Which press this is, so work started for one press does not land on the
-   * next: when Browse first knew of it, in milliseconds since the Unix epoch.
-   */
-  id: number
   action: HonourAction
   /** The direction the user's vote had before the press. */
   previous: KnownDirection
@@ -45,7 +40,7 @@ export interface HonourPress {
   local: boolean
   /** The press's toast has shown. A reorg must not show it again. */
   announced: boolean
-  /** The number of the block that holds the press, until a reorg moves it out. */
+  /** The number of the block that includes the press, until a reorg moves it out. */
   block?: number
 }
 
@@ -62,8 +57,10 @@ export interface HonourEffects {
   announce?: boolean
   /** Tell the user their press failed, with its reason. */
   failed?: Extract<HostHonourStatusSubscribeItem, { tag: 'Failed' }>['value']
-  /** The press is final, so the card can take its place in the sort order. */
+  /** The press is final. */
   final?: boolean
+  /** Browse has no vote left on the label, so a reload need not follow its status. */
+  forget?: boolean
   /** The status is from before the press: follow it again. */
   stale?: boolean
 }
@@ -95,7 +92,6 @@ export function pressSubmitted(
   return {
     direction: session.direction,
     press: {
-      id: now,
       action,
       previous: session.direction,
       baseline,
@@ -139,7 +135,7 @@ export function applyHonourStatus(
 
   switch (status.tag) {
     case 'None':
-      return unchanged
+      return { session, effects: { forget: true } }
     case 'Pending':
     case 'InBlock': {
       const { action } = status.value
@@ -150,7 +146,6 @@ export function applyHonourStatus(
           : {
               // A press from before a reload: its score before is not known,
               // so the finalized one stands in, and it does not toast.
-              id: now,
               action,
               previous: session.direction,
               baseline: current,
@@ -177,23 +172,33 @@ export function applyHonourStatus(
     }
     case 'Done': {
       const direction = directionOfAction(status.value.action)
+      const forget = status.value.action.tag === 'Clear'
       if (!press || !sameAction(press.action, status.value.action)) {
         // A vote this product cast before: it fills the arrow, nothing more.
-        return { session: { direction }, effects: {} }
+        return { session: { direction }, effects: forget ? { forget } : {} }
       }
       // A card that comes back hears the end again.
       if (press.stage === 'done') return unchanged
       return {
         session: { direction, press: staged(press, 'done', now) },
-        effects: { announce: !press.announced && press.local, final: true }
+        effects: {
+          announce: !press.announced && press.local,
+          final: true,
+          ...(forget ? { forget } : {})
+        }
       }
     }
     case 'Failed': {
-      if (!press || !sameAction(press.action, status.value.action)) return unchanged
+      if (!press || !sameAction(press.action, status.value.action)) {
+        return session.direction === 0 ? { session, effects: { forget: true } } : unchanged
+      }
       if (press.stage === 'failed') return unchanged
       return {
         session: { direction: press.previous, press: staged(press, 'failed', now) },
-        effects: press.local ? { failed: status.value } : {}
+        effects: {
+          ...(press.local ? { failed: status.value } : {}),
+          ...(press.previous === 0 ? { forget: true } : {})
+        }
       }
     }
   }
@@ -227,10 +232,10 @@ export function pressInFlight(session: HonourSession): boolean {
 }
 
 /**
- * The score the card shows in place of the catalog's, or `undefined` to keep
- * the catalog's.
+ * The score the card shows in place of the catalog's, or `undefined` for the
+ * catalog's.
  *
- * Once a block holds a press, the card shows the score before the press with
+ * Once a block includes a press, the card shows the score before the press with
  * the press applied, until the newest read of the label, from `readBlock`, is
  * from that block or later. Browse reads through its own connection, which can
  * learn of a block later than the host does.

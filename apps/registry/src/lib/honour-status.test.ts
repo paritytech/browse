@@ -112,7 +112,7 @@ describe('following a vote works', () => {
   })
 
   // Browse's own connection can learn of the block later than the host does.
-  test('keeps the computed score until a read is from the block of the press or later', () => {
+  test('shows the computed score until a read is from the block of the press or later', () => {
     // Given
     const { session } = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [inBlock(UP, 100n)])
     const final = run(session, [done(UP)]).session
@@ -152,12 +152,11 @@ describe('following a vote works', () => {
     const { session } = run(ended, [pending(UP)], 9_000)
 
     // Then
-    expect(session.press?.id).toBe(9_000)
     expect(session.press?.stage).toBe('pending')
     expect(session.press?.local).toBe(false)
   })
 
-  test('keeps a press the same press through every status', () => {
+  test('treats every status of a press as the same press', () => {
     // Given
     const pressed = pressSubmitted(UNVOTED, UP, BEFORE, 42)
 
@@ -165,7 +164,22 @@ describe('following a vote works', () => {
     const { session } = run(pressed, [pending(UP), inBlock(UP), done(UP)])
 
     // Then
-    expect(session.press?.id).toBe(42)
+    expect(session.press?.local).toBe(true)
+    expect(session.press?.stagedAt.submitted).toBe(42)
+  })
+
+  // Browse need not follow a label after a reload once its vote is gone.
+  test('forgets the label once a clear is final, also one found on load', () => {
+    // When
+    const pressed = run(pressSubmitted({ direction: 1 }, CLEAR, BEFORE, 0), [
+      pending(CLEAR),
+      done(CLEAR)
+    ])
+    const found = run(UNVOTED, [done(CLEAR)])
+
+    // Then
+    expect(pressed.effects[1]).toEqual({ announce: true, final: true, forget: true })
+    expect(found.effects).toEqual([{ forget: true }])
   })
 
   test('keeps when each stage first showed', () => {
@@ -323,11 +337,11 @@ describe('following a vote fails', () => {
     const { session, effects } = run(pressed, [rejected], STALE_END_MS)
 
     // Then
-    expect(effects).toEqual([{ failed: { action: UP, reason: 'Rejected' } }])
+    expect(effects).toEqual([{ failed: { action: UP, reason: 'Rejected' }, forget: true }])
     expect(pressInFlight(session)).toBe(false)
   })
 
-  test('ignores nothing to report on load', () => {
-    expect(run(UNVOTED, [NONE])).toEqual({ session: UNVOTED, effects: [{}] })
+  test('forgets a label the host has no status for', () => {
+    expect(run(UNVOTED, [NONE])).toEqual({ session: UNVOTED, effects: [{ forget: true }] })
   })
 })
