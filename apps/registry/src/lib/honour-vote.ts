@@ -264,16 +264,12 @@ export function directionOfAction(action: HonourAction): KnownDirection {
   return action.value === 'Up' ? 1 : -1
 }
 
-/** What to tell the user once their vote or clear is in a block. */
-export function honourRecordedMessage(
-  action: HonourAction,
-  previous: KnownDirection,
-  name: string
-): string {
-  if (action.tag === 'Clear') return `Your vote on ${name} is removed`
-  return previous === -directionOfAction(action)
-    ? `Your vote on ${name} is changed`
-    : `Your vote on ${name} counts`
+/**
+ * What to tell the user once their vote or clear is in a block. The host
+ * doesn't tell Browse whether a vote replaced another, so both read the same.
+ */
+export function honourRecordedMessage(action: HonourAction, name: string): string {
+  return action.tag === 'Clear' ? `Your vote on ${name} is removed` : `Your vote on ${name} counts`
 }
 
 /** What to tell the user when their submitted vote or clear can no longer take effect. */

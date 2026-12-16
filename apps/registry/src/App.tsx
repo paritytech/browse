@@ -26,6 +26,7 @@ import { updateHonours, upsertLabel } from './db/labels'
 import { readSortMode, writeSortMode } from './db/sort-preference'
 import { useEvent } from './hooks/use-event'
 import { useFlipReorder } from './hooks/use-flip'
+import { labelsOnScreen } from './hooks/use-on-screen'
 import { type RefreshGesture, usePullRefresh } from './hooks/use-pull-refresh'
 import { resetBrowseSdk } from './lib/client'
 import { NETWORK, SELF_DOTNS, SELF_LABEL } from './lib/config'
@@ -39,11 +40,13 @@ import { subscribeHostTheme } from './lib/theme'
 import { type HonourByLabel, watchHonour } from './state/apps/honour'
 import {
   ALL_APPS_KEY,
+  HONOUR_READ_KEY,
   LABELS_KEY,
   useGetAllApps,
   useLabelsStorage,
   useResolveLabel
 } from './state/apps/queries'
+import { withHonours } from './state/apps/sync'
 import {
   type AppCertificate,
   type AppEntry,
@@ -758,27 +761,20 @@ export function App() {
   useEffect(() => {
     setupDebugConsole()
   }, [])
-  // Follow Honour on the People chain so a vote cast elsewhere reaches the
-  // cards without a reload. The labels come from a ref, since the watch is
-  // started once and keeps running across syncs.
-  const allAppsRef = useRef<AppEntry[]>([])
-  allAppsRef.current = allApps
+  // Follow Honour on the People chain for the cards on screen, so a vote cast
+  // elsewhere shows on them without a reload.
   useEffect(() => {
     let stop: (() => void) | undefined
     let cancelled = false
     const onScores = (scores: HonourByLabel) => {
-      queryClient.setQueryData<AppEntry[]>(ALL_APPS_KEY, (apps) =>
-        apps?.map((entry) => {
-          const honour = scores.get(entry.label)
-          if (entry.honour === honour?.net) return entry
-          const next = { ...entry, honour: honour?.net }
-          if (next.honour === undefined) delete next.honour
-          return next
-        })
+      queryClient.setQueryData<AppEntry[]>(
+        ALL_APPS_KEY,
+        (apps) => apps && withHonours(apps, scores)
       )
+      queryClient.setQueryData<number>(HONOUR_READ_KEY, (reads = 0) => reads + 1)
       void updateHonours(scores)
     }
-    void watchHonour(() => allAppsRef.current.map((app) => app.label), onScores)
+    void watchHonour(labelsOnScreen, onScores)
       .then((unwatch) => {
         if (cancelled) unwatch()
         else stop = unwatch

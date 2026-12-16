@@ -37,15 +37,7 @@ export async function getFollowing(): Promise<FollowedAccount[]> {
  * look like a user who follows nobody.
  */
 export async function getFollowingWithRetry(attempts = 5): Promise<FollowedAccount[]> {
-  for (let attempt = 1; attempt <= attempts; attempt++) {
-    try {
-      return parseFollowing(await localStorage.readJSONOrThrow<unknown[]>(KEY))
-    } catch (err) {
-      if (attempt === attempts) throw err
-      await new Promise((resolve) => setTimeout(resolve, 200 * attempt))
-    }
-  }
-  return []
+  return parseFollowing(await localStorage.readJSONWithRetry<unknown[]>(KEY, attempts))
 }
 
 export async function follow(address: string, username?: string): Promise<void> {

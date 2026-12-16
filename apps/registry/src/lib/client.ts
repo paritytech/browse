@@ -345,15 +345,6 @@ export async function readHonour(
   }
 }
 
-/** The People chain block before `hash`, from its header. */
-export async function peopleBlockParent(hash: `0x${string}`): Promise<HonourSnapshot> {
-  await ensurePeopleApi()
-  const client = peopleClient
-  if (!client) throw new Error('People chain client went away')
-  const header = await client.getBlockHeader(hash)
-  return { hash: header.parentHash as `0x${string}`, number: header.number - 1 }
-}
-
 /**
  * Call `onBlock` with the People chain best block whenever a new best block is
  * seen, until the returned function is called.

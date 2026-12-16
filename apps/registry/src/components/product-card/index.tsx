@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'preact/compat'
+import { memo, useEffect, useRef, useState } from 'preact/compat'
 
 import { nameWithTld } from '@parity/browse-sdk'
 import {
@@ -12,6 +12,7 @@ import {
 } from 'lucide-preact'
 
 import { BubbleBurst } from './bubble-burst'
+import { useOnScreen } from '../../hooks/use-on-screen'
 import { NETWORK } from '../../lib/config'
 import { type HonourStage } from '../../lib/honour-status'
 import { HONOUR_DEFAULT_SCORE } from '../../state/apps/honour'
@@ -83,8 +84,6 @@ interface ProductCardProps {
   honourRecording?: boolean
   /** Where this page's latest press is, and when each stage showed, for tests. */
   honourStage?: { stage: HonourStage; at: Partial<Record<HonourStage, number>> }
-  /** Why the user cannot vote, shown on the arrows; they stay disabled while set. */
-  honourUnavailable?: string
   /** Replaces the recommend button with an up and down vote when set. */
   onHonourVote?: (direction: 1 | -1) => void
 }
@@ -117,9 +116,10 @@ export const ProductCard = memo(function ProductCard({
   honourBusy = false,
   honourRecording = false,
   honourStage,
-  honourUnavailable,
   onHonourVote
 }: ProductCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  useOnScreen(cardRef, isPlaceholder ? undefined : app.label)
   const instant = index < 0
   const delay = instant ? 0 : Math.min(index * 100, 700)
   const name = displayName(app)
@@ -156,6 +156,7 @@ export const ProductCard = memo(function ProductCard({
 
   return (
     <div
+      ref={cardRef}
       class={`product-card${instant ? ' product-card--instant' : ''}${isPlaceholder ? ' product-card--placeholder' : ''}`}
       style={`animation-delay: ${delay}ms`}
       data-label={isPlaceholder ? undefined : app.label}
@@ -259,13 +260,8 @@ export const ProductCard = memo(function ProductCard({
                 <span
                   class={`product-card__vote${honourPending ? ' product-card__vote--pending' : ''}${honourRecording ? ' product-card__vote--recording' : ''}`}
                   role='group'
-                  aria-label={
-                    honourUnavailable
-                      ? `Honour ${formatHonour(app.honour)}: ${honourUnavailable}`
-                      : `Honour ${formatHonour(app.honour)}`
-                  }
+                  aria-label={`Honour ${formatHonour(app.honour)}`}
                   aria-busy={honourBusy}
-                  title={honourUnavailable}
                   {...stageAttributes(honourStage)}
                 >
                   <button
@@ -274,10 +270,9 @@ export const ProductCard = memo(function ProductCard({
                       e.stopPropagation()
                       onHonourVote(1)
                     }}
-                    disabled={honourPending || honourBusy || !!honourUnavailable}
+                    disabled={honourPending || honourBusy}
                     aria-label='Honour'
                     aria-pressed={honourVote === 1}
-                    title={honourUnavailable}
                     data-testid='honour-up'
                   >
                     <ArrowBigUp size={18} fill={honourVote === 1 ? 'currentColor' : 'none'} />
@@ -291,10 +286,9 @@ export const ProductCard = memo(function ProductCard({
                       e.stopPropagation()
                       onHonourVote(-1)
                     }}
-                    disabled={honourPending || honourBusy || !!honourUnavailable}
+                    disabled={honourPending || honourBusy}
                     aria-label='Dishonour'
                     aria-pressed={honourVote === -1}
-                    title={honourUnavailable}
                     data-testid='honour-down'
                   >
                     <ArrowBigDown size={18} fill={honourVote === -1 ? 'currentColor' : 'none'} />

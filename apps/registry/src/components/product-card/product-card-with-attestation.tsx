@@ -1,21 +1,18 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { HonourAction, HostHonourStatusSubscribeItem } from '@parity/truapi'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ProductCard } from './index'
-import { updateHonour } from '../../db/labels'
+import { readHonourVotes, writeHonourVotes } from '../../db/honour-votes'
 import { useEvent } from '../../hooks/use-event'
-import { checkHonourEligibility, type HonourEligibility } from '../../lib/honour-eligibility'
+import { hiddenLog } from '../../lib/debug'
 import {
   applyHonourStatus,
-  type HonourPress,
   type HonourSession,
   type HonourShown,
-  pressHonour,
   pressInFlight,
   pressSubmitted,
-  previousFromChain,
   shownDirection,
   shownHonour
 } from '../../lib/honour-status'
@@ -30,9 +27,9 @@ import {
   honourVoteRefusalMessage,
   watchHonourStatus
 } from '../../lib/honour-vote'
-import { honourAfterVote, honourAroundBlock, settleHonourOf } from '../../state/apps/honour'
-import { ALL_APPS_KEY } from '../../state/apps/queries'
-import { type AppCertificate, type AppEntry } from '../../state/apps/types'
+import { honourBlockOf } from '../../state/apps/honour'
+import { HONOUR_READ_KEY } from '../../state/apps/queries'
+import { type AppCertificate, type AppEntry, withHonour } from '../../state/apps/types'
 import {
   describeError,
   useAttestProduct,
@@ -50,10 +47,14 @@ import { useToast } from '../toast/context'
  * host, nothing else.
  */
 const HONOUR_SESSION_KEY = ['honour', 'session'] as const
-/** Whether the signed-in user can vote, checked without a sheet. */
-const HONOUR_ELIGIBILITY_KEY = ['honour', 'eligibility'] as const
 type HonourSessions = Record<string, HonourSession>
 const NO_SESSION: HonourSession = { direction: 0 }
+/** The labels Browse voted on, as `db/honour-votes` stores them. */
+const honourVotesQuery = queryOptions({
+  queryKey: ['honour', 'votes'],
+  queryFn: readHonourVotes,
+  staleTime: Infinity
+})
 
 /**
  * How soon a card follows a press again whose status is from before it: soon
@@ -62,13 +63,6 @@ const NO_SESSION: HonourSession = { direction: 0 }
 const STALE_RETRY_MS = 1_000
 const STALE_RETRIES = 5
 const HOST_POLL_MS = 6_000
-
-/** An app with the Honour it shows in place of the catalog's. */
-function withHonour(app: AppEntry, honour: HonourShown | undefined): AppEntry {
-  const next = { ...app, honour: honour?.net }
-  if (next.honour === undefined) delete next.honour
-  return next
-}
 
 /** The finalized Honour the catalog holds for an app. */
 const catalogHonour = (app: AppEntry): HonourShown =>
@@ -152,14 +146,16 @@ export function ProductCardWithAttestation({
     staleTime: Infinity
   })
   const session = honourSessions[app.label] ?? NO_SESSION
-  // Checked without a sheet through the host's ring-VRF key listing. `unknown`
-  // leaves the arrows enabled, so the host still decides on press.
-  const { data: eligibility = 'unknown' } = useQuery<HonourEligibility>({
-    queryKey: HONOUR_ELIGIBILITY_KEY,
-    queryFn: checkHonourEligibility,
-    staleTime: 5 * 60_000,
-    enabled: isSignedIn
+  // Each watch read renders the card again while a block includes its press, so
+  // the card switches from the press to the score read from that block on.
+  useQuery({
+    queryKey: HONOUR_READ_KEY,
+    queryFn: () => 0,
+    initialData: 0,
+    staleTime: Infinity,
+    notifyOnChangeProps: () => (sessionNow().press?.block === undefined ? [] : ['data'])
   })
+  const { data: votedLabels } = useQuery(honourVotesQuery)
   // The host's sheet is open.
   const [honourCalling, setHonourCalling] = useState(false)
   // Bumped to follow the label's status again: after a press, or a stale status.
@@ -199,79 +195,21 @@ export function ProductCardWithAttestation({
       ...all,
       [app.label]: next
     }))
-  // Reads finish after the user may have pressed again, so each change names
-  // the press it belongs to and leaves a newer one alone.
-  const isCurrent = (press: HonourPress) => sessionNow().press?.id === press.id
-  const updatePress = (press: HonourPress, update: (current: HonourPress) => HonourPress) => {
-    const now = sessionNow()
-    if (now.press?.id === press.id) setSession({ ...now, press: update(now.press) })
-  }
-
-  // What the press replaced, as the chain shows it, worded for the user. The
-  // host never says whether a vote changed another, so the toast waits for the
-  // reads that show it.
-  const announcePress = (
-    press: HonourPress,
-    before: HonourShown | undefined,
-    after: HonourShown | undefined
-  ) => {
-    if (!isCurrent(press)) return
-    const previous = after
-      ? previousFromChain(press.action, before, after, press.previous)
-      : press.previous
-    updatePress(press, (current) => ({ ...current, previous }))
-    showToast(honourRecordedMessage(press.action, previous, app.name ?? app.label))
-  }
-
-  // The score at the block that holds the press, in place of the computed one,
-  // and at the block before it.
-  const readAroundBlock = async (
-    at: { hash: `0x${string}`; number: number },
-    announce: boolean
-  ) => {
-    const press = sessionNow().press
-    if (!press) return
-    const read = await honourAroundBlock(app.label, at)
-    if (read) {
-      updatePress(press, (current) =>
-        current.stage === 'inblock' || current.stage === 'done'
-          ? { ...current, inBlock: read.after }
-          : current
-      )
-    }
-    if (announce) announcePress(press, read?.before ?? press.baseline, read?.after)
-  }
-
-  // Once the press is final, its score goes to the catalog and the card shows that.
-  const settleHonour = async (announce: boolean) => {
-    const press = sessionNow().press
-    if (!press) return
-    // A read from the block of the press on holds the final score. Without
-    // the block, a score that moved from the one before the press shows it.
-    const read = await honourAfterVote(app.label, press.baseline?.net, press.block)
-    // A press made during the reads settles the label itself, from a later block.
-    if (!isCurrent(press)) {
-      onAttestationSettled?.()
+  // Adds or removes this label in the labels Browse voted on. A list that could
+  // not be read stays as stored rather than being overwritten.
+  const setVoted = async (voted: boolean) => {
+    try {
+      await queryClient.ensureQueryData(honourVotesQuery)
+    } catch (err) {
+      hiddenLog(`Honour votes of Browse unreadable: ${err}`, 'warn')
       return
     }
-    // When no read answered for the press, the score the press left stands
-    // in: read at its block, or the one before it with the press applied.
-    // The read at its block may have landed meanwhile. A read from that block
-    // on replaces the stand-in, and one that landed already wins over it.
-    const left = read ? read.honour : pressHonour(sessionNow().press ?? press)
-    const fresh = settleHonourOf(app.label, left, read ? read.block : press.block)
-    queryClient.setQueryData<AppEntry[]>(ALL_APPS_KEY, (apps) =>
-      apps?.map((entry) => (entry.label === app.label ? withHonour(entry, fresh) : entry))
-    )
-    await updateHonour(app.label, fresh?.net)
-    // No status showed the block, so the score before the press stands in
-    // for the one just before it. Without a read after it either, the
-    // direction the press replaced stays as the session knew it.
-    if (announce) announcePress(press, press.baseline, read ? (read.honour ?? {}) : undefined)
-    updatePress(press, (current) => ({ ...current, settled: true }))
-    onAttestationSettled?.()
+    const labels = queryClient.getQueryData(honourVotesQuery.queryKey) ?? []
+    if (labels.includes(app.label) === voted) return
+    const next = voted ? [...labels, app.label] : labels.filter((label) => label !== app.label)
+    queryClient.setQueryData(honourVotesQuery.queryKey, next)
+    await writeHonourVotes(next)
   }
-
   const onHonourStatus = useEvent((status: HostHonourStatusSubscribeItem) => {
     const { session: next, effects } = applyHonourStatus(
       sessionNow(),
@@ -284,13 +222,13 @@ export function ProductCardWithAttestation({
       return
     }
     setSession(next)
+    if (effects.forget) void setVoted(false)
+    const name = app.name ?? app.label
     if (effects.failed) {
-      const name = app.name ?? app.label
       showToast(honourFailedMessage(effects.failed.action, effects.failed.reason, name))
     }
-    const announce = effects.announce === true
-    if (effects.readAt) void readAroundBlock(effects.readAt, announce)
-    if (effects.readFinalized) void settleHonour(announce && !effects.readAt)
+    if (effects.announce && next.press) showToast(honourRecordedMessage(next.press.action, name))
+    if (effects.final) onAttestationSettled?.()
   })
 
   // A stream that ends while a press is on its way, by an error, a status this
@@ -300,9 +238,15 @@ export function ProductCardWithAttestation({
     if (pressInFlight(sessionNow())) followAgain(HOST_POLL_MS)
   })
 
-  // Follow the status of this product's latest vote on the label: on mount, to
-  // pick up a vote cast before a reload, and after every press.
+  // Follow the status of this product's latest vote on the label: after every
+  // press, while a press is in flight, and on mount for a label Browse voted on
+  // that this session has not followed, to pick up a vote cast before a reload.
+  const mountFollow =
+    pressInFlight(session) ||
+    (isSignedIn && votedLabels?.includes(app.label) === true && !(app.label in honourSessions))
+  const following = honourWatch > 0 || mountFollow
   useEffect(() => {
+    if (!following) return
     let stop: (() => void) | null = null
     let gone = false
     // An end heard after this follow was replaced or the card went away
@@ -318,16 +262,16 @@ export function ProductCardWithAttestation({
       gone = true
       stop?.()
     }
-  }, [app.label, honourWatch, onHonourStatus, onHonourEnd])
+  }, [app.label, following, honourWatch, onHonourStatus, onHonourEnd])
 
   // A press the host submitted starts its status from the beginning.
   const pressed = (action: HonourAction) => {
     const before = sessionNow()
-    // The score before the press: the one an unsettled earlier press shows,
-    // which the catalog may not hold yet, or else the catalog's.
-    setSession(
-      pressSubmitted(before, action, shownHonour(before) ?? catalogHonour(app), Date.now())
-    )
+    // The score before the press: the one an earlier press still shows, which
+    // the catalog may not have yet, or else the catalog's.
+    const baseline = shownHonour(before, honourBlockOf(app.label)) ?? catalogHonour(app)
+    setSession(pressSubmitted(before, action, baseline, Date.now()))
+    void setVoted(true)
     staleRetries.current = 0
     if (followTimer.current) clearTimeout(followTimer.current)
     followTimer.current = null
@@ -367,19 +311,16 @@ export function ProductCardWithAttestation({
   })
 
   const press = session.press
-  const shown = shownHonour(session)
+  const shown = shownHonour(session, honourBlockOf(app.label))
 
   return (
     <ProductCard
-      app={shown ? withHonour(app, shown) : app}
+      app={shown ? withHonour(app, shown.net) : app}
       honourVote={shownDirection(session)}
       honourPending={honourCalling}
       honourBusy={pressInFlight(session)}
       honourRecording={press?.stage === 'submitted' || press?.stage === 'pending'}
       honourStage={press?.local ? { stage: press.stage, at: press.stagedAt } : undefined}
-      honourUnavailable={
-        eligibility === 'not-eligible' ? 'Only fully verified people can vote' : undefined
-      }
       onHonourVote={handleHonourVote}
       index={index}
       bookmarked={bookmarked}

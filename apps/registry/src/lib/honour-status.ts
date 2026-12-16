@@ -4,7 +4,8 @@
  * The host answers a press as soon as it registers the vote, then reports its
  * status: pending, in a block, done (finalized) or failed. Finality takes much
  * longer than a block, so the card shows the vote as counted once it is in a
- * block, and settles quietly when it is final.
+ * block, and shows the chain's score once Browse reads a block that includes
+ * the press.
  *
  * Everything here is pure. Each label's state lives in the session, not in a
  * card, so a card that unmounts and comes back picks up where it was, and a
@@ -27,15 +28,10 @@ export type HonourStage = 'submitted' | 'pending' | 'inblock' | 'done' | 'failed
 
 /** A vote or clear the host submitted, and what Browse knows of it. */
 export interface HonourPress {
-  /**
-   * Which press this is, so work started for one press does not land on the
-   * next: when Browse first knew of it, in milliseconds since the Unix epoch.
-   */
-  id: number
   action: HonourAction
   /** The direction the user's vote had before the press. */
   previous: KnownDirection
-  /** The finalized score before the press. */
+  /** The score the card showed before the press. */
   baseline: HonourShown | undefined
   stage: HonourStage
   /** When each stage first showed, in milliseconds since the Unix epoch. */
@@ -44,12 +40,8 @@ export interface HonourPress {
   local: boolean
   /** The press's toast has shown. A reorg must not show it again. */
   announced: boolean
-  /** The score read at the block that included the press. */
-  inBlock?: HonourShown
-  /** The number of the block that included the press. */
+  /** The number of the block that includes the press, until a reorg moves it out. */
   block?: number
-  /** The finalized score is written to the catalog, so the card shows that. */
-  settled: boolean
 }
 
 /** One label's Honour state in this session. */
@@ -65,10 +57,10 @@ export interface HonourEffects {
   announce?: boolean
   /** Tell the user their press failed, with its reason. */
   failed?: Extract<HostHonourStatusSubscribeItem, { tag: 'Failed' }>['value']
-  /** Read the score at the block that included the press. */
-  readAt?: { hash: `0x${string}`; number: number }
-  /** Read the finalized score and write it to the catalog. */
-  readFinalized?: boolean
+  /** The press is final. */
+  final?: boolean
+  /** Browse has no vote left on the label, so a reload need not follow its status. */
+  forget?: boolean
   /** The status is from before the press: follow it again. */
   stale?: boolean
 }
@@ -100,15 +92,13 @@ export function pressSubmitted(
   return {
     direction: session.direction,
     press: {
-      id: now,
       action,
       previous: session.direction,
       baseline,
       stage: 'submitted',
       stagedAt: { submitted: now },
       local: true,
-      announced: false,
-      settled: false
+      announced: false
     }
   }
 }
@@ -145,7 +135,7 @@ export function applyHonourStatus(
 
   switch (status.tag) {
     case 'None':
-      return unchanged
+      return { session, effects: { forget: true } }
     case 'Pending':
     case 'InBlock': {
       const { action } = status.value
@@ -156,56 +146,59 @@ export function applyHonourStatus(
           : {
               // A press from before a reload: its score before is not known,
               // so the finalized one stands in, and it does not toast.
-              id: now,
               action,
               previous: session.direction,
               baseline: current,
               stage: 'pending',
               stagedAt: {},
               local: false,
-              announced: true,
-              settled: false
+              announced: true
             }
       if (status.tag === 'Pending') {
-        // A reorg moves a press out of its block, and the score read there with it.
+        // A reorg moves a press out of its block.
         const pending = { ...staged(base, 'pending', now) }
-        delete pending.inBlock
         delete pending.block
         return { session: { ...session, press: pending }, effects: {} }
       }
-      const { blockHash, blockNumber } = status.value
       const next = {
         ...staged(base, 'inblock', now),
         announced: true,
-        block: Number(blockNumber)
+        block: Number(status.value.blockNumber)
       }
       return {
         session: { ...session, press: next },
-        effects: {
-          announce: !base.announced && base.local,
-          readAt: { hash: blockHash as `0x${string}`, number: Number(blockNumber) }
-        }
+        effects: { announce: !base.announced && base.local }
       }
     }
     case 'Done': {
       const direction = directionOfAction(status.value.action)
+      const forget = status.value.action.tag === 'Clear'
       if (!press || !sameAction(press.action, status.value.action)) {
         // A vote this product cast before: it fills the arrow, nothing more.
-        return { session: { direction }, effects: {} }
+        return { session: { direction }, effects: forget ? { forget } : {} }
       }
       // A card that comes back hears the end again.
       if (press.stage === 'done') return unchanged
       return {
         session: { direction, press: staged(press, 'done', now) },
-        effects: { announce: !press.announced && press.local, readFinalized: true }
+        effects: {
+          announce: !press.announced && press.local,
+          final: true,
+          ...(forget ? { forget } : {})
+        }
       }
     }
     case 'Failed': {
-      if (!press || !sameAction(press.action, status.value.action)) return unchanged
+      if (!press || !sameAction(press.action, status.value.action)) {
+        return session.direction === 0 ? { session, effects: { forget: true } } : unchanged
+      }
       if (press.stage === 'failed') return unchanged
       return {
         session: { direction: press.previous, press: staged(press, 'failed', now) },
-        effects: press.local ? { failed: status.value } : {}
+        effects: {
+          ...(press.local ? { failed: status.value } : {}),
+          ...(press.previous === 0 ? { forget: true } : {})
+        }
       }
     }
   }
@@ -232,30 +225,6 @@ export function shownDirection(session: HonourSession): KnownDirection {
   return directionOfAction(press.action)
 }
 
-/**
- * The direction the user's vote had before `action`, from the score just
- * before and just after the block that holds it.
- *
- * The host never says whether a vote replaced another, so that the user's
- * earlier vote stays theirs. The chain shows it: a vote that takes one from
- * the other side changed a vote, and a clear takes one from the side it
- * removes. A vote that moves the score by two changed one. Anything else keeps
- * `fallback`.
- */
-export function previousFromChain(
-  action: HonourAction,
-  before: HonourShown | undefined,
-  after: HonourShown,
-  fallback: KnownDirection
-): KnownDirection {
-  const direction = directionOfAction(action)
-  const moved = tallyOf(after) - tallyOf(before)
-  if (direction === 0) return moved === -1 ? 1 : moved === 1 ? -1 : fallback
-  if (moved === 2 * direction) return direction === 1 ? -1 : 1
-  if (moved === direction) return 0
-  return fallback
-}
-
 /** Whether a press is still on its way, so the arrows wait. */
 export function pressInFlight(session: HonourSession): boolean {
   const stage = session.press?.stage
@@ -263,26 +232,23 @@ export function pressInFlight(session: HonourSession): boolean {
 }
 
 /**
- * The score the card holds in place of the catalog's, or
- * `undefined` to keep the catalog's.
+ * The score the card shows in place of the catalog's, or `undefined` for the
+ * catalog's.
  *
- * Once a press is in a block, the card shows the score read at that block, or
- * until that read lands, the score before the press with the press applied.
- * That stays until the finalized score reaches the catalog.
+ * Once a block includes a press, the card shows the score before the press with
+ * the press applied, until the newest read of the label, from `readBlock`, is
+ * from that block or later. Browse reads through its own connection, which can
+ * learn of a block later than the host does.
  */
-export function shownHonour(session: HonourSession): HonourShown | undefined {
+export function shownHonour(
+  session: HonourSession,
+  readBlock: number | undefined
+): HonourShown | undefined {
   const press = session.press
-  if (!press || press.settled) return undefined
+  if (!press || press.block === undefined) return undefined
   if (press.stage !== 'inblock' && press.stage !== 'done') return undefined
-  return pressHonour(press)
-}
-
-/**
- * The score a press leaves: read at its block, or until that read
- * lands, the score before the press with the press applied.
- */
-export function pressHonour(press: HonourPress): HonourShown {
-  return press.inBlock ?? withAction(press.baseline, press.previous, press.action)
+  if (readBlock !== undefined && readBlock >= press.block) return undefined
+  return withAction(press.baseline, press.previous, press.action)
 }
 
 /** The score raw from the chain: `Tally`, which reads -1 for a subject without votes. */

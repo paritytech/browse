@@ -9,7 +9,6 @@ const {
   applyHonourStatus,
   pressInFlight,
   pressSubmitted,
-  previousFromChain,
   shownDirection,
   shownHonour,
   withAction
@@ -60,13 +59,13 @@ describe('following a vote works', () => {
 
     // Then
     expect(session.press?.stage).toBe('inblock')
-    expect(shownHonour(session)).toEqual({ net: 2 })
+    expect(shownHonour(session, undefined)).toEqual({ net: 2 })
     expect(shownDirection(session)).toBe(1)
     expect(pressInFlight(session)).toBe(true)
-    expect(effects[1]).toEqual({ announce: true, readAt: { hash: HASH, number: 100 } })
+    expect(effects[1]).toEqual({ announce: true })
   })
 
-  test('settles quietly when the vote is final', () => {
+  test('marks a vote final without announcing it again', () => {
     // Given
     const { session: counted } = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [inBlock(UP)])
 
@@ -74,10 +73,9 @@ describe('following a vote works', () => {
     const { session, effects } = run(counted, [done(UP)])
 
     // Then
-    expect(effects[0]).toEqual({ announce: false, readFinalized: true })
+    expect(effects[0]).toEqual({ announce: false, final: true })
     expect(session.direction).toBe(1)
     expect(pressInFlight(session)).toBe(false)
-    expect(shownHonour({ ...session, press: { ...session.press!, settled: true } })).toBe(undefined)
   })
 
   test('announces at done when no status showed the block', () => {
@@ -85,7 +83,7 @@ describe('following a vote works', () => {
     const { effects } = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [pending(UP), done(UP)])
 
     // Then
-    expect(effects[1]).toEqual({ announce: true, readFinalized: true })
+    expect(effects[1]).toEqual({ announce: true, final: true })
   })
 
   test('counts a vote once however often the host reports its block', () => {
@@ -96,35 +94,40 @@ describe('following a vote works', () => {
     const { session, effects } = run(counted, [inBlock(UP), inBlock(UP)])
 
     // Then
-    expect(shownHonour(session)).toEqual({ net: 2 })
+    expect(shownHonour(session, undefined)).toEqual({ net: 2 })
     expect(effects.map((effect) => effect.announce)).toEqual([false, false])
   })
 
   test('takes a vote back out of a block a reorg dropped, and does not announce it again', () => {
     // Given
     const { session: counted } = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [inBlock(UP)])
-    const read = { ...counted, press: { ...counted.press!, inBlock: BEFORE } }
 
     // When
-    const reorged = run(read, [pending(UP)])
+    const reorged = run(counted, [pending(UP)])
     const again = run(reorged.session, [inBlock(UP, 101n)])
 
     // Then
-    expect(shownHonour(reorged.session)).toBeUndefined()
-    expect(reorged.session.press?.inBlock).toBeUndefined()
-    expect(again.effects[0]).toEqual({ announce: false, readAt: { hash: HASH, number: 101 } })
+    expect(shownHonour(reorged.session, undefined)).toBeUndefined()
+    expect(again.effects[0]).toEqual({ announce: false })
   })
 
-  test('prefers the score read at the block to the computed one', () => {
+  // Browse's own connection can learn of the block later than the host does.
+  test('shows the computed score until a read is from the block of the press or later', () => {
     // Given
-    const { session } = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [inBlock(UP)])
-    const read: HonourShown = { net: 3 }
+    const { session } = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [inBlock(UP, 100n)])
+    const final = run(session, [done(UP)]).session
 
     // When
-    const shown = shownHonour({ ...session, press: { ...session.press!, inBlock: read } })
+    const lagging = shownHonour(session, 99)
+    const atBlock = shownHonour(session, 100)
+    const finalLagging = shownHonour(final, 99)
+    const finalLater = shownHonour(final, 130)
 
     // Then
-    expect(shown).toEqual(read)
+    expect(lagging).toEqual({ net: 2 })
+    expect(atBlock).toBeUndefined()
+    expect(finalLagging).toEqual({ net: 2 })
+    expect(finalLater).toBeUndefined()
   })
 
   test('keeps the block that holds a press, and drops it when a reorg moves the press out', () => {
@@ -149,12 +152,11 @@ describe('following a vote works', () => {
     const { session } = run(ended, [pending(UP)], 9_000)
 
     // Then
-    expect(session.press?.id).toBe(9_000)
     expect(session.press?.stage).toBe('pending')
     expect(session.press?.local).toBe(false)
   })
 
-  test('keeps a press the same press through every status', () => {
+  test('treats every status of a press as the same press', () => {
     // Given
     const pressed = pressSubmitted(UNVOTED, UP, BEFORE, 42)
 
@@ -162,7 +164,22 @@ describe('following a vote works', () => {
     const { session } = run(pressed, [pending(UP), inBlock(UP), done(UP)])
 
     // Then
-    expect(session.press?.id).toBe(42)
+    expect(session.press?.local).toBe(true)
+    expect(session.press?.stagedAt.submitted).toBe(42)
+  })
+
+  // Browse need not follow a label after a reload once its vote is gone.
+  test('forgets the label once a clear is final, also one found on load', () => {
+    // When
+    const pressed = run(pressSubmitted({ direction: 1 }, CLEAR, BEFORE, 0), [
+      pending(CLEAR),
+      done(CLEAR)
+    ])
+    const found = run(UNVOTED, [done(CLEAR)])
+
+    // Then
+    expect(pressed.effects[1]).toEqual({ announce: true, final: true, forget: true })
+    expect(found.effects).toEqual([{ forget: true }])
   })
 
   test('keeps when each stage first showed', () => {
@@ -210,12 +227,6 @@ describe('following a vote works', () => {
     expect(shownDirection(corrected)).toBe(0)
   })
 
-  test('reads from the score whether a vote changed another', () => {
-    expect(previousFromChain(UP, { net: 0 }, { net: 2 }, 0)).toBe(-1)
-    expect(previousFromChain(UP, { net: 0 }, { net: 1 }, -1)).toBe(0)
-    expect(previousFromChain(UP, { net: 0 }, { net: 4 }, -1)).toBe(-1)
-  })
-
   test('changes a vote and removes one from the score before it', () => {
     // Changing an up vote to down leaves the default of -1.
     expect(withAction(BEFORE, 1, DOWN)).toEqual({})
@@ -239,7 +250,7 @@ describe('following a vote works', () => {
     // Then
     expect(session.press?.local).toBe(false)
     expect(effects[1]?.announce).toBe(false)
-    expect(shownHonour(session)).toEqual({ net: 2 })
+    expect(shownHonour(session, undefined)).toEqual({ net: 2 })
   })
 })
 
@@ -259,7 +270,7 @@ describe('following a vote fails', () => {
     // Then
     expect(session.direction).toBe(-1)
     expect(shownDirection(session)).toBe(-1)
-    expect(shownHonour(session)).toBeUndefined()
+    expect(shownHonour(session, undefined)).toBeUndefined()
     expect(pressInFlight(session)).toBe(false)
     expect(effects[1]).toEqual({ failed: { action: UP, reason: 'Expired' } })
   })
@@ -326,11 +337,11 @@ describe('following a vote fails', () => {
     const { session, effects } = run(pressed, [rejected], STALE_END_MS)
 
     // Then
-    expect(effects).toEqual([{ failed: { action: UP, reason: 'Rejected' } }])
+    expect(effects).toEqual([{ failed: { action: UP, reason: 'Rejected' }, forget: true }])
     expect(pressInFlight(session)).toBe(false)
   })
 
-  test('ignores nothing to report on load', () => {
-    expect(run(UNVOTED, [NONE])).toEqual({ session: UNVOTED, effects: [{}] })
+  test('forgets a label the host has no status for', () => {
+    expect(run(UNVOTED, [NONE])).toEqual({ session: UNVOTED, effects: [{ forget: true }] })
   })
 })

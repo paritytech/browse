@@ -41,6 +41,13 @@ export interface AppEntry {
   publishedAt: number | null
 }
 
+/** `app` with the Honour score `net`, or with none when `net` is `undefined`. */
+export function withHonour(app: AppEntry, net: number | undefined): AppEntry {
+  const next = { ...app, honour: net }
+  if (net === undefined) delete next.honour
+  return next
+}
+
 /** Map a persisted {@link LabelEntry} to a live {@link AppEntry}. */
 export function labelToApp(l: LabelEntry): AppEntry {
   return {
