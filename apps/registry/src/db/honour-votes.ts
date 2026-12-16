@@ -8,22 +8,12 @@ import { localStorage } from '../lib/local-storage'
  */
 const KEY = 'browse:honour-votes'
 
-const READ_ATTEMPTS = 5
-
 /**
- * The labels Browse voted on, retrying a store that does not answer. A failed
- * read must not read as an empty list, or the next vote would overwrite it.
+ * The labels Browse voted on. Fails when the store stays unreadable, so a vote
+ * never overwrites a list it could not read.
  */
 export async function readHonourVotes(): Promise<string[]> {
-  for (let attempt = 1; attempt <= READ_ATTEMPTS; attempt++) {
-    try {
-      return (await localStorage.readJSONOrThrow<string[]>(KEY)) ?? []
-    } catch (err) {
-      if (attempt === READ_ATTEMPTS) throw err
-      await new Promise((resolve) => setTimeout(resolve, 200 * attempt))
-    }
-  }
-  return []
+  return (await localStorage.readJSONWithRetry<string[]>(KEY)) ?? []
 }
 
 export async function writeHonourVotes(labels: readonly string[]): Promise<void> {

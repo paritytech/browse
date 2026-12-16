@@ -33,6 +33,21 @@ export class LocalStorage {
     return JSON.parse(raw) as T
   }
 
+  /**
+   * Like {@link readJSONOrThrow}, retrying a store that does not answer, for
+   * callers where a failed read must not look like an empty store.
+   */
+  async readJSONWithRetry<T>(key: string, attempts = 5): Promise<T | null> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.readJSONOrThrow<T>(key)
+      } catch (err) {
+        if (attempt >= attempts) throw err
+        await new Promise((resolve) => setTimeout(resolve, 200 * attempt))
+      }
+    }
+  }
+
   async writeJSON<T>(key: string, value: T): Promise<void> {
     try {
       if (isHosted()) {
