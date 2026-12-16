@@ -5,7 +5,7 @@
  * Sits between `./remote` and `./queries` (React Query).
  */
 
-import { type HonourByLabel, type HonourOfApp, resolveHonour, settledHonour } from './honour'
+import { type HonourByLabel, type HonourOfApp, newestHonour, resolveHonour } from './honour'
 import { resolveIdentityH160 } from './identity'
 import {
   HYDRATE_CHUNK_SIZE,
@@ -81,7 +81,7 @@ async function flushLabelBatch(
         published: publishedNames.has(entry.label)
       })
     }
-    applySettledHonour(labels)
+    applyNewestHonour(labels)
     onProgress?.(materialize(labels))
 
     // Persist after the first chunk so cards-on-screen are durably backed
@@ -89,7 +89,7 @@ async function flushLabelBatch(
     if (i === 0) await createOrUpdateLabels([...labels.values()])
   }
   // Final persist captures all labels resolved across remaining chunks.
-  applySettledHonour(labels)
+  applyNewestHonour(labels)
   await createOrUpdateLabels([...labels.values()])
 }
 
@@ -114,32 +114,27 @@ function applyHonour(
 }
 
 /**
- * `apps` with the Honour that votes settled on this page.
+ * `apps` with the newest Honour read of each label.
  *
- * A vote can settle while a sync persists its result, after the sync last
- * wrote settled Honour onto its labels, and the apps of the sync then replace
- * what the card set.
+ * The watch reads each new block while a sync persists its result, and the
+ * apps of the sync then replace what that read set.
  */
-export function withSettledHonour(apps: AppEntry[]): AppEntry[] {
-  const settled = settledHonour()
-  if (settled.size === 0) return apps
+export function withNewestHonour(apps: AppEntry[]): AppEntry[] {
+  const newest = newestHonour()
+  if (newest.size === 0) return apps
   return apps.map((app) => {
-    if (!settled.has(app.label)) return app
-    const honour = settled.get(app.label)
-    return { ...app, honour: honour?.net }
+    if (!newest.has(app.label)) return app
+    return { ...app, honour: newest.get(app.label)?.net }
   })
 }
 
 /**
- * Write the Honour that votes settled on this page onto their labels,
- * reporting whether any changed.
- *
- * The cache a sync starts from, and a read that started before a vote
- * settled, both hold the score from before it, so the settled one wins.
+ * Write the newest Honour read of each label onto the labels, reporting
+ * whether any changed. The cache a sync starts from holds older scores.
  */
-function applySettledHonour(labels: Map<string, LabelEntry>): boolean {
+function applyNewestHonour(labels: Map<string, LabelEntry>): boolean {
   let changed = false
-  for (const [name, honour] of settledHonour()) {
+  for (const [name, honour] of newestHonour()) {
     const entry = labels.get(name)
     if (!entry || sameHonour(entry, honour)) continue
     labels.set(name, { ...entry, honour: honour?.net })
@@ -241,8 +236,8 @@ export async function syncAllApps(
   // above, so Honour only fills in. An unknown result leaves the cache alone.
   const honour = await honourPromise
   const honourChanged = honour ? applyHonour(labels, publishedNames, honour) : false
-  const settledChanged = applySettledHonour(labels)
-  if (honourChanged || settledChanged) {
+  const newestChanged = applyNewestHonour(labels)
+  if (honourChanged || newestChanged) {
     await createOrUpdateLabels([...labels.values()])
   }
 

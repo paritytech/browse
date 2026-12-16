@@ -169,16 +169,11 @@ describe('honour vote works', () => {
     )
   })
 
-  test('words a vote in a block by what it did', () => {
-    expect(honourRecordedMessage({ tag: 'Vote', value: 'Up' }, 0, 'Chess')).toBe(
+  test('words a vote in a block the same whether it is new or changed', () => {
+    expect(honourRecordedMessage({ tag: 'Vote', value: 'Up' }, 'Chess')).toBe(
       'Your vote on Chess counts'
     )
-    expect(honourRecordedMessage({ tag: 'Vote', value: 'Up' }, -1, 'Chess')).toBe(
-      'Your vote on Chess is changed'
-    )
-    expect(honourRecordedMessage({ tag: 'Clear' }, 1, 'Chess')).toBe(
-      'Your vote on Chess is removed'
-    )
+    expect(honourRecordedMessage({ tag: 'Clear' }, 'Chess')).toBe('Your vote on Chess is removed')
   })
 
   test('words a failed vote and a failed clear apart', () => {

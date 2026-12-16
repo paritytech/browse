@@ -7,7 +7,7 @@ import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 
 import { resolveIdentityH160 } from './identity'
 import { hydrateLabelChunk } from './remote'
-import { materialize, PublishedSetUnreadableError, syncAllApps, withSettledHonour } from './sync'
+import { materialize, PublishedSetUnreadableError, syncAllApps, withNewestHonour } from './sync'
 import { type AppEntry, labelToApp } from './types'
 import { readBookmarksWithRetry } from '../../db/bookmarks'
 import { type LabelEntry, readLabels } from '../../db/labels'
@@ -16,6 +16,8 @@ import { knownCertificateAuthorities } from '../certificate-authorities/queries'
 
 const ALL_APPS_KEY = ['apps', 'all'] as const
 const LABELS_KEY = ['labels', 'db'] as const
+/** Bumped on every Honour read of the cards on screen, so each card renders with it. */
+const HONOUR_READ_KEY = ['honour', 'read'] as const
 
 /** Subscribe to the full labels DB as a Map. */
 export function useLabelsStorage() {
@@ -26,7 +28,7 @@ export function useLabelsStorage() {
   })
 }
 
-export { ALL_APPS_KEY, LABELS_KEY }
+export { ALL_APPS_KEY, HONOUR_READ_KEY, LABELS_KEY }
 
 /** Read the labels blob from the host bridge once per session and materialise it. */
 let initialDiskLoad: Promise<AppEntry[]> | null = null
@@ -78,8 +80,8 @@ export function getAllAppsOptions(queryClient: QueryClient) {
       )
       // Sync has rewritten the labels DB.
       await queryClient.invalidateQueries({ queryKey: LABELS_KEY })
-      // A vote that settled during those writes is newer than the apps of the sync.
-      return merge(queryClient.getQueryData<AppEntry[]>(ALL_APPS_KEY), withSettledHonour(finalApps))
+      // A block read during those writes is newer than the apps of the sync.
+      return merge(queryClient.getQueryData<AppEntry[]>(ALL_APPS_KEY), withNewestHonour(finalApps))
     },
     staleTime: 5 * 60_000,
     // A failure here is usually a stale chain connection after a long

@@ -39,6 +39,7 @@ import { subscribeHostTheme } from './lib/theme'
 import { type HonourByLabel, watchHonour } from './state/apps/honour'
 import {
   ALL_APPS_KEY,
+  HONOUR_READ_KEY,
   LABELS_KEY,
   useGetAllApps,
   useLabelsStorage,
@@ -769,6 +770,7 @@ export function App() {
     const onScores = (scores: HonourByLabel) => {
       queryClient.setQueryData<AppEntry[]>(ALL_APPS_KEY, (apps) =>
         apps?.map((entry) => {
+          if (!scores.has(entry.label)) return entry
           const honour = scores.get(entry.label)
           if (entry.honour === honour?.net) return entry
           const next = { ...entry, honour: honour?.net }
@@ -776,6 +778,7 @@ export function App() {
           return next
         })
       )
+      queryClient.setQueryData<number>(HONOUR_READ_KEY, (reads = 0) => reads + 1)
       void updateHonours(scores)
     }
     void watchHonour(() => allAppsRef.current.map((app) => app.label), onScores)
