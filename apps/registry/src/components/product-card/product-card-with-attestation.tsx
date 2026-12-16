@@ -29,7 +29,7 @@ import {
 } from '../../lib/honour-vote'
 import { honourBlockOf } from '../../state/apps/honour'
 import { HONOUR_READ_KEY } from '../../state/apps/queries'
-import { type AppCertificate, type AppEntry } from '../../state/apps/types'
+import { type AppCertificate, type AppEntry, withHonour } from '../../state/apps/types'
 import {
   describeError,
   useAttestProduct,
@@ -63,13 +63,6 @@ const honourVotesQuery = queryOptions({
 const STALE_RETRY_MS = 1_000
 const STALE_RETRIES = 5
 const HOST_POLL_MS = 6_000
-
-/** An app with the Honour it shows in place of the catalog's. */
-function withHonour(app: AppEntry, honour: HonourShown | undefined): AppEntry {
-  const next = { ...app, honour: honour?.net }
-  if (next.honour === undefined) delete next.honour
-  return next
-}
 
 /** The finalized Honour the catalog holds for an app. */
 const catalogHonour = (app: AppEntry): HonourShown =>
@@ -323,7 +316,7 @@ export function ProductCardWithAttestation({
 
   return (
     <ProductCard
-      app={shown ? withHonour(app, shown) : app}
+      app={shown ? withHonour(app, shown.net) : app}
       honourVote={shownDirection(session)}
       honourPending={honourCalling}
       honourBusy={pressInFlight(session)}

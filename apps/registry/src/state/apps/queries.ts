@@ -5,9 +5,10 @@
 
 import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 
+import { newestHonour } from './honour'
 import { resolveIdentityH160 } from './identity'
 import { hydrateLabelChunk } from './remote'
-import { materialize, PublishedSetUnreadableError, syncAllApps, withNewestHonour } from './sync'
+import { materialize, PublishedSetUnreadableError, syncAllApps, withHonours } from './sync'
 import { type AppEntry, labelToApp } from './types'
 import { readBookmarksWithRetry } from '../../db/bookmarks'
 import { type LabelEntry, readLabels } from '../../db/labels'
@@ -81,7 +82,10 @@ export function getAllAppsOptions(queryClient: QueryClient) {
       // Sync has rewritten the labels DB.
       await queryClient.invalidateQueries({ queryKey: LABELS_KEY })
       // A block read during those writes is newer than the apps of the sync.
-      return merge(queryClient.getQueryData<AppEntry[]>(ALL_APPS_KEY), withNewestHonour(finalApps))
+      return merge(
+        queryClient.getQueryData<AppEntry[]>(ALL_APPS_KEY),
+        withHonours(finalApps, newestHonour())
+      )
     },
     staleTime: 5 * 60_000,
     // A failure here is usually a stale chain connection after a long

@@ -46,6 +46,7 @@ import {
   useLabelsStorage,
   useResolveLabel
 } from './state/apps/queries'
+import { withHonours } from './state/apps/sync'
 import {
   type AppCertificate,
   type AppEntry,
@@ -766,15 +767,9 @@ export function App() {
     let stop: (() => void) | undefined
     let cancelled = false
     const onScores = (scores: HonourByLabel) => {
-      queryClient.setQueryData<AppEntry[]>(ALL_APPS_KEY, (apps) =>
-        apps?.map((entry) => {
-          if (!scores.has(entry.label)) return entry
-          const honour = scores.get(entry.label)
-          if (entry.honour === honour?.net) return entry
-          const next = { ...entry, honour: honour?.net }
-          if (next.honour === undefined) delete next.honour
-          return next
-        })
+      queryClient.setQueryData<AppEntry[]>(
+        ALL_APPS_KEY,
+        (apps) => apps && withHonours(apps, scores)
       )
       queryClient.setQueryData<number>(HONOUR_READ_KEY, (reads = 0) => reads + 1)
       void updateHonours(scores)

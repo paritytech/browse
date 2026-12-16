@@ -5,7 +5,7 @@
  * Sits between `./remote` and `./queries` (React Query).
  */
 
-import { type HonourOfApp, newestHonour, refreshHonour } from './honour'
+import { type HonourByLabel, newestHonour, refreshHonour } from './honour'
 import { resolveIdentityH160 } from './identity'
 import {
   HYDRATE_CHUNK_SIZE,
@@ -13,7 +13,7 @@ import {
   readPublishedLabelhashes,
   resolveLabels
 } from './remote'
-import { type AppEntry, labelToApp } from './types'
+import { type AppEntry, labelToApp, withHonour } from './types'
 import { createOrUpdateLabels, type LabelEntry } from '../../db/labels'
 import { HONOUR_FIXTURE_LABELS } from '../../lib/config'
 import { hiddenLog } from '../../lib/debug'
@@ -100,21 +100,11 @@ async function flushLabelBatch(
   await createOrUpdateLabels([...labels.values()])
 }
 
-const sameHonour = (entry: LabelEntry, honour: HonourOfApp | undefined) =>
-  entry.honour === honour?.net
-
-/**
- * `apps` with the newest Honour read of each label.
- *
- * The watch reads each new block while a sync persists its result, and the
- * apps of the sync then replace what that read set.
- */
-export function withNewestHonour(apps: AppEntry[]): AppEntry[] {
-  const newest = newestHonour()
-  if (newest.size === 0) return apps
+/** `apps` with the score in `scores` for each label it contains. Other apps stay unchanged. */
+export function withHonours(apps: AppEntry[], scores: HonourByLabel): AppEntry[] {
   return apps.map((app) => {
-    if (!newest.has(app.label)) return app
-    return { ...app, honour: newest.get(app.label)?.net }
+    const net = scores.get(app.label)?.net
+    return !scores.has(app.label) || app.honour === net ? app : withHonour(app, net)
   })
 }
 
@@ -126,7 +116,7 @@ function applyNewestHonour(labels: Map<string, LabelEntry>): boolean {
   let changed = false
   for (const [name, honour] of newestHonour()) {
     const entry = labels.get(name)
-    if (!entry || sameHonour(entry, honour)) continue
+    if (!entry || entry.honour === honour?.net) continue
     labels.set(name, { ...entry, honour: honour?.net })
     changed = true
   }
@@ -173,18 +163,18 @@ export async function syncAllApps(
   const listedNames = new Set<string>(labelByHash.values())
   // Fixture labels hydrate and read Honour like listed ones, while their
   // `published` stays false, so `materialize` decides when they show.
-  const publishedNames = new Set<string>([...listedNames, ...HONOUR_FIXTURE_LABELS])
+  const syncedNames = new Set<string>([...listedNames, ...HONOUR_FIXTURE_LABELS])
 
-  // One batch for the whole published set, started now so it runs while the
+  // One batch for every synced label, started now so it runs while the
   // labels hydrate. Like the identity, it caps its own wait.
-  const honourRead = refreshHonour([...publishedNames])
+  const honourRead = refreshHonour([...syncedNames])
 
-  // Drop cached labels no longer in the published set, except bookmarked and
+  // Drop cached labels the sync no longer covers, except bookmarked and
   // followed ones. A null set means the bookmarks could not be read, and
   // pruning then would throw away the name and icon of a bookmarked app for good.
   if (protectedLabels) {
     for (const name of [...labels.keys()]) {
-      if (!publishedNames.has(name) && !protectedLabels.has(name)) labels.delete(name)
+      if (!syncedNames.has(name) && !protectedLabels.has(name)) labels.delete(name)
     }
   }
 
@@ -197,7 +187,7 @@ export async function syncAllApps(
 
   // New labels we need metadata for.
   const newLabels: string[] = []
-  for (const name of publishedNames) {
+  for (const name of syncedNames) {
     if (!labels.has(name)) newLabels.push(name)
   }
 
