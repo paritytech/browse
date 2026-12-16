@@ -6,7 +6,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ProductCard } from './index'
 import { updateHonour } from '../../db/labels'
 import { useEvent } from '../../hooks/use-event'
-import { checkHonourEligibility, type HonourEligibility } from '../../lib/honour-eligibility'
 import {
   applyHonourStatus,
   type HonourPress,
@@ -50,8 +49,6 @@ import { useToast } from '../toast/context'
  * host, nothing else.
  */
 const HONOUR_SESSION_KEY = ['honour', 'session'] as const
-/** Whether the signed-in user can vote, checked without a sheet. */
-const HONOUR_ELIGIBILITY_KEY = ['honour', 'eligibility'] as const
 type HonourSessions = Record<string, HonourSession>
 const NO_SESSION: HonourSession = { direction: 0 }
 
@@ -152,14 +149,6 @@ export function ProductCardWithAttestation({
     staleTime: Infinity
   })
   const session = honourSessions[app.label] ?? NO_SESSION
-  // Checked without a sheet through the host's ring-VRF key listing. `unknown`
-  // leaves the arrows enabled, so the host still decides on press.
-  const { data: eligibility = 'unknown' } = useQuery<HonourEligibility>({
-    queryKey: HONOUR_ELIGIBILITY_KEY,
-    queryFn: checkHonourEligibility,
-    staleTime: 5 * 60_000,
-    enabled: isSignedIn
-  })
   // The host's sheet is open.
   const [honourCalling, setHonourCalling] = useState(false)
   // Bumped to follow the label's status again: after a press, or a stale status.
@@ -377,9 +366,6 @@ export function ProductCardWithAttestation({
       honourBusy={pressInFlight(session)}
       honourRecording={press?.stage === 'submitted' || press?.stage === 'pending'}
       honourStage={press?.local ? { stage: press.stage, at: press.stagedAt } : undefined}
-      honourUnavailable={
-        eligibility === 'not-eligible' ? 'Only fully verified people can vote' : undefined
-      }
       onHonourVote={handleHonourVote}
       index={index}
       bookmarked={bookmarked}

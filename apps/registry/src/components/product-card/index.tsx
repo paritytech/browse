@@ -83,8 +83,6 @@ interface ProductCardProps {
   honourRecording?: boolean
   /** Where this page's latest press is, and when each stage showed, for tests. */
   honourStage?: { stage: HonourStage; at: Partial<Record<HonourStage, number>> }
-  /** Why the user cannot vote, shown on the arrows; they stay disabled while set. */
-  honourUnavailable?: string
   /** Replaces the recommend button with an up and down vote when set. */
   onHonourVote?: (direction: 1 | -1) => void
 }
@@ -117,7 +115,6 @@ export const ProductCard = memo(function ProductCard({
   honourBusy = false,
   honourRecording = false,
   honourStage,
-  honourUnavailable,
   onHonourVote
 }: ProductCardProps) {
   const instant = index < 0
@@ -259,13 +256,8 @@ export const ProductCard = memo(function ProductCard({
                 <span
                   class={`product-card__vote${honourPending ? ' product-card__vote--pending' : ''}${honourRecording ? ' product-card__vote--recording' : ''}`}
                   role='group'
-                  aria-label={
-                    honourUnavailable
-                      ? `Honour ${formatHonour(app.honour)}: ${honourUnavailable}`
-                      : `Honour ${formatHonour(app.honour)}`
-                  }
+                  aria-label={`Honour ${formatHonour(app.honour)}`}
                   aria-busy={honourBusy}
-                  title={honourUnavailable}
                   {...stageAttributes(honourStage)}
                 >
                   <button
@@ -274,10 +266,9 @@ export const ProductCard = memo(function ProductCard({
                       e.stopPropagation()
                       onHonourVote(1)
                     }}
-                    disabled={honourPending || honourBusy || !!honourUnavailable}
+                    disabled={honourPending || honourBusy}
                     aria-label='Honour'
                     aria-pressed={honourVote === 1}
-                    title={honourUnavailable}
                     data-testid='honour-up'
                   >
                     <ArrowBigUp size={18} fill={honourVote === 1 ? 'currentColor' : 'none'} />
@@ -291,10 +282,9 @@ export const ProductCard = memo(function ProductCard({
                       e.stopPropagation()
                       onHonourVote(-1)
                     }}
-                    disabled={honourPending || honourBusy || !!honourUnavailable}
+                    disabled={honourPending || honourBusy}
                     aria-label='Dishonour'
                     aria-pressed={honourVote === -1}
-                    title={honourUnavailable}
                     data-testid='honour-down'
                   >
                     <ArrowBigDown size={18} fill={honourVote === -1 ? 'currentColor' : 'none'} />
