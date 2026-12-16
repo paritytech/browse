@@ -761,7 +761,7 @@ export function App() {
     setupDebugConsole()
   }, [])
   // Follow Honour on the People chain for the cards on screen, so a vote cast
-  // elsewhere reaches them without a reload.
+  // elsewhere shows on them without a reload.
   useEffect(() => {
     let stop: (() => void) | undefined
     let cancelled = false
