@@ -4,6 +4,7 @@ import type { HonourAction, HostHonourStatusSubscribeItem } from '@parity/truapi
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ProductCard } from './index'
+import { readHonourVotes, writeHonourVotes } from '../../db/honour-votes'
 import { useEvent } from '../../hooks/use-event'
 import {
   applyHonourStatus,
@@ -47,6 +48,13 @@ import { useToast } from '../toast/context'
 const HONOUR_SESSION_KEY = ['honour', 'session'] as const
 type HonourSessions = Record<string, HonourSession>
 const NO_SESSION: HonourSession = { direction: 0 }
+/**
+ * The labels Browse cast an Honour vote on that may still hold it. A card
+ * follows the host's status from its first render only for these: for any other
+ * label the host has nothing from this product, and each follow on a paired
+ * host is a request to the phone.
+ */
+const HONOUR_VOTES_KEY = ['honour', 'votes'] as const
 
 /**
  * How soon a card follows a press again whose status is from before it: soon
@@ -148,6 +156,11 @@ export function ProductCardWithAttestation({
   // Each Honour read renders the card again, so a press gives way to the score
   // read from its block on.
   useQuery({ queryKey: HONOUR_READ_KEY, queryFn: () => 0, initialData: 0, staleTime: Infinity })
+  const { data: votedLabels } = useQuery<string[]>({
+    queryKey: HONOUR_VOTES_KEY,
+    queryFn: readHonourVotes,
+    staleTime: Infinity
+  })
   // The host's sheet is open.
   const [honourCalling, setHonourCalling] = useState(false)
   // Bumped to follow the label's status again: after a press, or a stale status.
@@ -187,6 +200,15 @@ export function ProductCardWithAttestation({
       ...all,
       [app.label]: next
     }))
+  // Adds or removes this label in the labels Browse voted on. Each update
+  // changes one label, so a changed list differs in length.
+  const updateVotes = async (update: (labels: string[]) => string[]) => {
+    const labels = queryClient.getQueryData<string[]>(HONOUR_VOTES_KEY) ?? (await readHonourVotes())
+    const next = update(labels)
+    if (next.length === labels.length) return
+    queryClient.setQueryData(HONOUR_VOTES_KEY, next)
+    await writeHonourVotes(next)
+  }
   const onHonourStatus = useEvent((status: HostHonourStatusSubscribeItem) => {
     const { session: next, effects } = applyHonourStatus(
       sessionNow(),
@@ -199,6 +221,10 @@ export function ProductCardWithAttestation({
       return
     }
     setSession(next)
+    // No status, or a final clear, leaves no vote of Browse's to follow after a reload.
+    if (status.tag === 'None' || (status.tag === 'Done' && status.value.action.tag === 'Clear')) {
+      void updateVotes((labels) => labels.filter((label) => label !== app.label))
+    }
     const name = app.name ?? app.label
     if (effects.failed) {
       showToast(honourFailedMessage(effects.failed.action, effects.failed.reason, name))
@@ -214,9 +240,12 @@ export function ProductCardWithAttestation({
     if (pressInFlight(sessionNow())) followAgain(HOST_POLL_MS)
   })
 
-  // Follow the status of this product's latest vote on the label: on mount, to
-  // pick up a vote cast before a reload, and after every press.
+  // Follow the status of this product's latest vote on the label: from the
+  // first render for a label Browse voted on, to pick up a vote cast before a
+  // reload, and after every press.
+  const following = honourWatch > 0 || votedLabels?.includes(app.label) === true
   useEffect(() => {
+    if (!following) return
     let stop: (() => void) | null = null
     let gone = false
     // An end heard after this follow was replaced or the card went away
@@ -232,7 +261,7 @@ export function ProductCardWithAttestation({
       gone = true
       stop?.()
     }
-  }, [app.label, honourWatch, onHonourStatus, onHonourEnd])
+  }, [app.label, following, honourWatch, onHonourStatus, onHonourEnd])
 
   // A press the host submitted starts its status from the beginning.
   const pressed = (action: HonourAction) => {
@@ -241,6 +270,7 @@ export function ProductCardWithAttestation({
     // the catalog may not hold yet, or else the catalog's.
     const baseline = shownHonour(before, honourBlockOf(app.label)) ?? catalogHonour(app)
     setSession(pressSubmitted(before, action, baseline, Date.now()))
+    void updateVotes((labels) => [...new Set([...labels, app.label])])
     staleRetries.current = 0
     if (followTimer.current) clearTimeout(followTimer.current)
     followTimer.current = null
