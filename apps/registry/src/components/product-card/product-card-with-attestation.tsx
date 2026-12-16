@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 
 import type { HonourAction, HostHonourStatusSubscribeItem } from '@parity/truapi'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ProductCard } from './index'
 import { readHonourVotes, writeHonourVotes } from '../../db/honour-votes'
@@ -50,7 +50,11 @@ const HONOUR_SESSION_KEY = ['honour', 'session'] as const
 type HonourSessions = Record<string, HonourSession>
 const NO_SESSION: HonourSession = { direction: 0 }
 /** The labels Browse voted on, as `db/honour-votes` stores them. */
-const HONOUR_VOTES_KEY = ['honour', 'votes'] as const
+const honourVotesQuery = queryOptions({
+  queryKey: ['honour', 'votes'],
+  queryFn: readHonourVotes,
+  staleTime: Infinity
+})
 
 /**
  * How soon a card follows a press again whose status is from before it: soon
@@ -158,11 +162,7 @@ export function ProductCardWithAttestation({
     staleTime: Infinity,
     notifyOnChangeProps: () => (sessionNow().press?.block === undefined ? [] : ['data'])
   })
-  const { data: votedLabels } = useQuery<string[]>({
-    queryKey: HONOUR_VOTES_KEY,
-    queryFn: readHonourVotes,
-    staleTime: Infinity
-  })
+  const { data: votedLabels } = useQuery(honourVotesQuery)
   // The host's sheet is open.
   const [honourCalling, setHonourCalling] = useState(false)
   // Bumped to follow the label's status again: after a press, or a stale status.
@@ -202,20 +202,19 @@ export function ProductCardWithAttestation({
       ...all,
       [app.label]: next
     }))
-  // Adds or removes this label in the labels Browse voted on. Each update
-  // changes one label, so a changed list differs in length. A list that could
+  // Adds or removes this label in the labels Browse voted on. A list that could
   // not be read stays as stored rather than being overwritten.
-  const updateVotes = async (update: (labels: string[]) => string[]) => {
+  const setVoted = async (voted: boolean) => {
     try {
-      await queryClient.ensureQueryData({ queryKey: HONOUR_VOTES_KEY, queryFn: readHonourVotes })
+      await queryClient.ensureQueryData(honourVotesQuery)
     } catch (err) {
       hiddenLog(`Honour votes of Browse unreadable: ${err}`, 'warn')
       return
     }
-    const labels = queryClient.getQueryData<string[]>(HONOUR_VOTES_KEY) ?? []
-    const next = update(labels)
-    if (next.length === labels.length) return
-    queryClient.setQueryData(HONOUR_VOTES_KEY, next)
+    const labels = queryClient.getQueryData(honourVotesQuery.queryKey) ?? []
+    if (labels.includes(app.label) === voted) return
+    const next = voted ? [...labels, app.label] : labels.filter((label) => label !== app.label)
+    queryClient.setQueryData(honourVotesQuery.queryKey, next)
     await writeHonourVotes(next)
   }
   const onHonourStatus = useEvent((status: HostHonourStatusSubscribeItem) => {
@@ -230,9 +229,7 @@ export function ProductCardWithAttestation({
       return
     }
     setSession(next)
-    if (effects.forget) {
-      void updateVotes((labels) => labels.filter((label) => label !== app.label))
-    }
+    if (effects.forget) void setVoted(false)
     const name = app.name ?? app.label
     if (effects.failed) {
       showToast(honourFailedMessage(effects.failed.action, effects.failed.reason, name))
@@ -282,7 +279,7 @@ export function ProductCardWithAttestation({
     // the catalog may not have yet, or else the catalog's.
     const baseline = shownHonour(before, honourBlockOf(app.label)) ?? catalogHonour(app)
     setSession(pressSubmitted(before, action, baseline, Date.now()))
-    void updateVotes((labels) => [...new Set([...labels, app.label])])
+    void setVoted(true)
     staleRetries.current = 0
     if (followTimer.current) clearTimeout(followTimer.current)
     followTimer.current = null
