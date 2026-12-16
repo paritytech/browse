@@ -15,7 +15,7 @@ describe('reading one subject’s Honour works', () => {
 })
 
 describe('recording Honour reads works', () => {
-  test('gives every label read an entry, with no score for one nobody voted on', () => {
+  test('returns an entry for every label read, with no score for one nobody voted on', () => {
     // When
     const scores = recordHonourRead(['read-voted', 'read-unvoted'], [4, -1], 100)
 
@@ -26,8 +26,8 @@ describe('recording Honour reads works', () => {
   })
 
   // A sync reads the finalized block while the watch reads best blocks, so a
-  // read can land after one from a later block.
-  test('keeps the score of a later block over a read from an earlier one that lands after it', () => {
+  // read can arrive after one from a later block.
+  test('shows the score of a later block over an earlier read that arrives after it', () => {
     // Given
     recordHonourRead(['read-order'], [5], 140)
 

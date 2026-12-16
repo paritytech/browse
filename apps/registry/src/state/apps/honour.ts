@@ -4,7 +4,7 @@
  * One batched People chain read per sync, never one per card, and one per
  * People best block for the cards on screen. Honour only decorates cards, so
  * no caller may block on it for long: the wait is capped, and a read that
- * lands late still counts for the labels it covers.
+ * arrives late still counts for the labels it covers.
  */
 
 import {
@@ -54,7 +54,7 @@ export function newestHonour(): HonourByLabel {
  * the Honour each label shows from now on.
  *
  * Reads overlap: a sync reads the finalized block while the watch reads best
- * blocks, so a read can land after one from a later block. A label keeps the
+ * blocks, so a read can arrive after one from a later block. A label shows the
  * score of the later block.
  */
 export function recordHonourRead(
@@ -77,31 +77,17 @@ export function recordHonourRead(
 }
 
 /**
- * The Honour of `labels`, or `null` when it is not known.
- *
- * `null` means the read failed or timed out with no earlier read of every
- * label to fall back on, and the caller should keep whatever it has cached.
+ * Read the Honour of `labels` into the newest reads, waiting at most
+ * {@link HONOUR_RESOLVE_TIMEOUT_MS}. After a read that fails or arrives later,
+ * each label shows its newest read so far.
  */
-export function resolveHonour(labels: readonly string[]): Promise<HonourByLabel | null> {
-  // A label published since the last read would otherwise read as unvoted.
-  const fallback = (): HonourByLabel | null => {
-    const scores = new Map<string, HonourOfApp | undefined>()
-    for (const label of labels) {
-      const known = newest.get(label)
-      if (!known) return null
-      scores.set(label, known.honour)
-    }
-    return scores
-  }
-  return Promise.race([
-    readHonour(labels).catch((err) => {
-      hiddenLog(`Honour read failed: ${err}`, 'warn')
-      return fallback()
-    }),
-    new Promise<HonourByLabel | null>((resolve) =>
-      setTimeout(() => resolve(fallback()), HONOUR_RESOLVE_TIMEOUT_MS)
-    )
-  ])
+export async function refreshHonour(labels: readonly string[]): Promise<void> {
+  const read = readHonour(labels).then(
+    () => undefined,
+    (err) => hiddenLog(`Honour read failed: ${err}`, 'warn')
+  )
+  const late = new Promise<void>((resolve) => setTimeout(resolve, HONOUR_RESOLVE_TIMEOUT_MS))
+  await Promise.race([read, late])
 }
 
 /** The score a subject nobody voted on reads as, which the pallet does not store. */

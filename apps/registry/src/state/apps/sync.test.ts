@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { LabelEntry } from '../../db/labels'
+import type { AppEntry } from './types'
 
-const { materialize } = await import('./sync')
+const { materialize, withNewestHonour } = await import('./sync')
+const { recordHonourRead } = await import('./honour')
 
 const FIXTURES: ReadonlySet<string> = new Set(['fixture-app'])
 
@@ -20,6 +22,20 @@ const entry = (label: string, contentHash: string | null, published: boolean): L
 
 const labels = (...entries: LabelEntry[]) =>
   new Map(entries.map((labelEntry) => [labelEntry.label, labelEntry]))
+
+const app = (label: string, honour?: number): AppEntry => ({
+  label,
+  name: null,
+  description: '',
+  iconCid: null,
+  contentHash: '0xabc',
+  isLive: true,
+  attestationCount: null,
+  ...(honour === undefined ? {} : { honour }),
+  hasUserAttested: false,
+  certificates: [],
+  publishedAt: null
+})
 
 describe('fixture labels work', () => {
   test('shows a fixture label on a network with no app, with content or without', () => {
@@ -42,5 +58,19 @@ describe('fixture labels work', () => {
 
     // Then
     expect(apps.map((shown) => shown.label)).toEqual(['chess'])
+  })
+})
+
+describe('a sync after newer Honour reads works', () => {
+  // The watch reads best blocks while a sync writes the older score it started from.
+  test('puts the newest Honour read on the apps of a sync, and leaves unread apps alone', () => {
+    // Given
+    recordHonourRead(['sync-read'], [5], 140)
+
+    // When
+    const apps = withNewestHonour([app('sync-read', 1), app('sync-unread', 2)])
+
+    // Then
+    expect(apps.map((shown) => shown.honour)).toEqual([5, 2])
   })
 })

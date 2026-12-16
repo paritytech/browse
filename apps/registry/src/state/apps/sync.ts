@@ -5,7 +5,7 @@
  * Sits between `./remote` and `./queries` (React Query).
  */
 
-import { type HonourByLabel, type HonourOfApp, newestHonour, resolveHonour } from './honour'
+import { type HonourOfApp, newestHonour, refreshHonour } from './honour'
 import { resolveIdentityH160 } from './identity'
 import {
   HYDRATE_CHUNK_SIZE,
@@ -103,23 +103,6 @@ async function flushLabelBatch(
 const sameHonour = (entry: LabelEntry, honour: HonourOfApp | undefined) =>
   entry.honour === honour?.net
 
-/** Write fresh Honour onto the published labels, reporting whether any changed. */
-function applyHonour(
-  labels: Map<string, LabelEntry>,
-  publishedNames: ReadonlySet<string>,
-  honour: HonourByLabel
-): boolean {
-  let changed = false
-  for (const name of publishedNames) {
-    const entry = labels.get(name)
-    const fresh = honour.get(name)
-    if (!entry || sameHonour(entry, fresh)) continue
-    labels.set(name, { ...entry, honour: fresh?.net })
-    changed = true
-  }
-  return changed
-}
-
 /**
  * `apps` with the newest Honour read of each label.
  *
@@ -137,7 +120,7 @@ export function withNewestHonour(apps: AppEntry[]): AppEntry[] {
 
 /**
  * Write the newest Honour read of each label onto the labels, reporting
- * whether any changed. The cache a sync starts from holds older scores.
+ * whether any changed. The cache a sync starts from has older scores.
  */
 function applyNewestHonour(labels: Map<string, LabelEntry>): boolean {
   let changed = false
@@ -192,9 +175,9 @@ export async function syncAllApps(
   // `published` stays false, so `materialize` decides when they show.
   const publishedNames = new Set<string>([...listedNames, ...HONOUR_FIXTURE_LABELS])
 
-  // One batch for the whole published set, started now so it settles while the
+  // One batch for the whole published set, started now so it runs while the
   // labels hydrate. Like the identity, it caps its own wait.
-  const honourPromise = resolveHonour([...publishedNames])
+  const honourRead = refreshHonour([...publishedNames])
 
   // Drop cached labels no longer in the published set, except bookmarked and
   // followed ones. A null set means the bookmarks could not be read, and
@@ -242,13 +225,9 @@ export async function syncAllApps(
   }
 
   // Cards are on screen by now, from the cache or from the progress callbacks
-  // above, so Honour only fills in. An unknown result leaves the cache alone.
-  const honour = await honourPromise
-  const honourChanged = honour ? applyHonour(labels, publishedNames, honour) : false
-  const newestChanged = applyNewestHonour(labels)
-  if (honourChanged || newestChanged) {
-    await createOrUpdateLabels([...labels.values()])
-  }
+  // above, so Honour only fills in. A label no read covered stays at its cached score.
+  await honourRead
+  if (applyNewestHonour(labels)) await createOrUpdateLabels([...labels.values()])
 
   const apps = materialize(labels)
   hiddenLog(
