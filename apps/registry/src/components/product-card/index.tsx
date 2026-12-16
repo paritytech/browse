@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'preact/compat'
+import { memo, useEffect, useRef, useState } from 'preact/compat'
 
 import { nameWithTld } from '@parity/browse-sdk'
 import {
@@ -12,6 +12,7 @@ import {
 } from 'lucide-preact'
 
 import { BubbleBurst } from './bubble-burst'
+import { useOnScreen } from '../../hooks/use-on-screen'
 import { NETWORK } from '../../lib/config'
 import { type HonourStage } from '../../lib/honour-status'
 import { HONOUR_DEFAULT_SCORE } from '../../state/apps/honour'
@@ -117,6 +118,8 @@ export const ProductCard = memo(function ProductCard({
   honourStage,
   onHonourVote
 }: ProductCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  useOnScreen(cardRef, isPlaceholder ? undefined : app.label)
   const instant = index < 0
   const delay = instant ? 0 : Math.min(index * 100, 700)
   const name = displayName(app)
@@ -153,6 +156,7 @@ export const ProductCard = memo(function ProductCard({
 
   return (
     <div
+      ref={cardRef}
       class={`product-card${instant ? ' product-card--instant' : ''}${isPlaceholder ? ' product-card--placeholder' : ''}`}
       style={`animation-delay: ${delay}ms`}
       data-label={isPlaceholder ? undefined : app.label}

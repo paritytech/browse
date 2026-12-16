@@ -26,6 +26,7 @@ import { updateHonours, upsertLabel } from './db/labels'
 import { readSortMode, writeSortMode } from './db/sort-preference'
 import { useEvent } from './hooks/use-event'
 import { useFlipReorder } from './hooks/use-flip'
+import { labelsOnScreen } from './hooks/use-on-screen'
 import { type RefreshGesture, usePullRefresh } from './hooks/use-pull-refresh'
 import { resetBrowseSdk } from './lib/client'
 import { NETWORK, SELF_DOTNS, SELF_LABEL } from './lib/config'
@@ -759,11 +760,8 @@ export function App() {
   useEffect(() => {
     setupDebugConsole()
   }, [])
-  // Follow Honour on the People chain so a vote cast elsewhere reaches the
-  // cards without a reload. The labels come from a ref, since the watch is
-  // started once and keeps running across syncs.
-  const allAppsRef = useRef<AppEntry[]>([])
-  allAppsRef.current = allApps
+  // Follow Honour on the People chain for the cards on screen, so a vote cast
+  // elsewhere reaches them without a reload.
   useEffect(() => {
     let stop: (() => void) | undefined
     let cancelled = false
@@ -781,7 +779,7 @@ export function App() {
       queryClient.setQueryData<number>(HONOUR_READ_KEY, (reads = 0) => reads + 1)
       void updateHonours(scores)
     }
-    void watchHonour(() => allAppsRef.current.map((app) => app.label), onScores)
+    void watchHonour(labelsOnScreen, onScores)
       .then((unwatch) => {
         if (cancelled) unwatch()
         else stop = unwatch
