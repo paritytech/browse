@@ -31,14 +31,22 @@ const METADATA_TTL_MS = 60 * 1000
 export class PublishedSetUnreadableError extends Error {}
 
 /**
- * Collapse a label cache into the live {@link AppEntry} list for the All tab.
+ * Collapse a label cache into the live {@link AppEntry} list for the All tab,
+ * with `fixtureLabels` shown while the catalog has no app.
  */
-export function materialize(labels: Map<string, LabelEntry>): AppEntry[] {
+export function materialize(
+  labels: Map<string, LabelEntry>,
+  fixtureLabels: ReadonlySet<string> = HONOUR_FIXTURE_LABELS
+): AppEntry[] {
+  // A fixture label stands in for an app on a network with none, so it shows
+  // without content, and only while no published label has content.
+  const catalogEmpty = ![...labels.values()].some(
+    (metadata) => metadata.contentHash && metadata.published !== false
+  )
   const apps: AppEntry[] = []
   for (const metadata of labels.values()) {
-    // A fixture label stands in for an app on a network with none, so it shows
-    // without content.
-    if (!metadata.contentHash && !HONOUR_FIXTURE_LABELS.has(metadata.label)) continue
+    const fixture = catalogEmpty && fixtureLabels.has(metadata.label)
+    if (!metadata.contentHash && !fixture) continue
     if (metadata.published === false) continue
     apps.push(labelToApp(metadata))
   }
