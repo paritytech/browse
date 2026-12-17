@@ -25,7 +25,7 @@ jobs:
             genesis: '0x4349b00e54897e21196fd331015fc5be0f14e118beb0375ed2bb1793737bb57a'
             cache-prefix: paseo-usernames-snapshot-cid
           - name: Previewnet
-            genesis: '0xbac97e23fc8f4bccae72a98f8aeb2bcab20bf755862304e4b46ad6473456e896'
+            genesis: '0xd1b65979ef248fb2a94798ed0c3872976e6055c19e8348068cc095e98cd7dadb'
             cache-prefix: previewnet-usernames-snapshot-cid
     steps:
       - uses: actions/checkout@v4

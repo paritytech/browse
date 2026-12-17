@@ -28,11 +28,24 @@ export interface AppEntry {
   contentHash: string | null
   isLive: boolean
   attestationCount: number | null
+  /**
+   * Net Honour score, when somebody voted on the product.
+   *
+   * Absent for an unvoted product and whenever Honour is off.
+   */
+  honour?: number
   hasUserAttested: boolean
   /** Active certificates from every trusted authority that certified this product. */
   certificates: AppCertificate[]
   /** Publish time in unix seconds, from `Publisher.publicationOf`, or null. */
   publishedAt: number | null
+}
+
+/** `app` with the Honour score `net`, or with none when `net` is `undefined`. */
+export function withHonour(app: AppEntry, net: number | undefined): AppEntry {
+  const next = { ...app, honour: net }
+  if (net === undefined) delete next.honour
+  return next
 }
 
 /** Map a persisted {@link LabelEntry} to a live {@link AppEntry}. */
@@ -45,6 +58,8 @@ export function labelToApp(l: LabelEntry): AppEntry {
     contentHash: l.contentHash,
     isLive: l.contentHash !== null,
     attestationCount: l.attestationCount,
+    // A score cached while Honour was on must not show once it is off.
+    ...(l.honour !== undefined ? { honour: l.honour } : {}),
     hasUserAttested: l.hasUserAttested,
     certificates: l.certificates ?? [],
     publishedAt: l.publishedAt ?? null

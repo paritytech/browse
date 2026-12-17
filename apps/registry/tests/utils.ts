@@ -9,6 +9,7 @@ import type {
   DevAccountName,
   NetworkConfig
 } from '@parity/truapi-host/testing/playwright'
+import { asProductId } from '@parity/truapi'
 import type { TestHostServerOptions } from '@parity/truapi-host/testing/server'
 import type { Frame, Page } from '@playwright/test'
 
@@ -121,13 +122,12 @@ function activePeopleChain(): NetworkConfig {
 
 export { APP_URL, PORT }
 
-// Stops compiling once the test host server takes `networks`, the release that
-// closes paritytech/trinity-user-agents#1388. Then drop every workaround for it:
+// truapi-host takes `networks` since 0.33, the release that closes
+// paritytech/trinity-user-agents#1388. These workarounds for it remain:
 // - fromNetworks in startHost here, startHost in apps/portal/tests/utils.ts and
 //   scripts/mock-host.ts
 // - the remount after seedIconPreimage in app-start.spec.ts
 // - the seeding in fixtures/host-storage.ts
-true satisfies 'networks' extends keyof TestHostServerOptions ? never : true
 
 /**
  * Start a test host for the active network.
@@ -145,7 +145,7 @@ async function startHost(options: Partial<TestHostServerOptions>) {
   const { mock, runtimeConfig } = fromNetworks([activeNetwork(), activePeopleChain()])
   return createTestHostServer({
     productUrl: APP_URL,
-    productId: LOCALHOST_SELF_DOTNS,
+    productId: asProductId(LOCALHOST_SELF_DOTNS),
     mock,
     runtimeConfig: { ...runtimeConfig, networkSuffix: NETWORK.TLD },
     ...options

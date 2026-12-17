@@ -5,6 +5,7 @@
  * Sits between `./remote` and `./queries` (React Query).
  */
 
+import { type HonourByLabel, newestHonour, refreshHonour } from './honour'
 import { resolveIdentityH160 } from './identity'
 import {
   HYDRATE_CHUNK_SIZE,
@@ -12,8 +13,9 @@ import {
   readPublishedLabelhashes,
   resolveLabels
 } from './remote'
-import { type AppEntry, labelToApp } from './types'
+import { type AppEntry, labelToApp, withHonour } from './types'
 import { createOrUpdateLabels, type LabelEntry } from '../../db/labels'
+import { HONOUR_FIXTURE_LABELS } from '../../lib/config'
 import { hiddenLog } from '../../lib/debug'
 import { knownCertificateAuthorities } from '../certificate-authorities/queries'
 import type { CertificateAuthority } from '../certificate-authorities/types'
@@ -29,13 +31,22 @@ const METADATA_TTL_MS = 60 * 1000
 export class PublishedSetUnreadableError extends Error {}
 
 /**
- * Collapse a label cache into the live {@link AppEntry} list for the All tab.
+ * Collapse a label cache into the live {@link AppEntry} list for the All tab,
+ * with `fixtureLabels` shown while the catalog has no app.
  */
-export function materialize(labels: Map<string, LabelEntry>): AppEntry[] {
+export function materialize(
+  labels: Map<string, LabelEntry>,
+  fixtureLabels: ReadonlySet<string> = HONOUR_FIXTURE_LABELS
+): AppEntry[] {
+  // A fixture label stands in for an app on a network with none: it shows,
+  // listed or not and with content or not, only while no listed label has content.
+  const catalogEmpty = ![...labels.values()].some(
+    (metadata) => metadata.contentHash && metadata.published !== false
+  )
   const apps: AppEntry[] = []
   for (const metadata of labels.values()) {
-    if (!metadata.contentHash) continue
-    if (metadata.published === false) continue
+    const fixture = catalogEmpty && fixtureLabels.has(metadata.label)
+    if (!fixture && (!metadata.contentHash || metadata.published === false)) continue
     apps.push(labelToApp(metadata))
   }
   return apps
@@ -53,7 +64,7 @@ async function flushLabelBatch(
   batch: string[],
   identityH160: `0x${string}` | null,
   authorities: CertificateAuthority[],
-  publishedNames: ReadonlySet<string>,
+  listedNames: ReadonlySet<string>,
   onProgress?: (apps: AppEntry[]) => void
 ): Promise<void> {
   for (let i = 0; i < batch.length; i += HYDRATE_CHUNK_SIZE) {
@@ -71,9 +82,13 @@ async function flushLabelBatch(
         name: entry.name ?? cached?.name ?? null,
         description: entry.name === null && cached ? cached.description : entry.description,
         iconCid: entry.iconCid ?? cached?.iconCid ?? null,
-        published: publishedNames.has(entry.label)
+        // Hydration never reads Honour. It comes from its own batch and would
+        // be dropped here on every refresh.
+        honour: cached?.honour,
+        published: listedNames.has(entry.label)
       })
     }
+    applyNewestHonour(labels)
     onProgress?.(materialize(labels))
 
     // Persist after the first chunk so cards-on-screen are durably backed
@@ -81,7 +96,31 @@ async function flushLabelBatch(
     if (i === 0) await createOrUpdateLabels([...labels.values()])
   }
   // Final persist captures all labels resolved across remaining chunks.
+  applyNewestHonour(labels)
   await createOrUpdateLabels([...labels.values()])
+}
+
+/** `apps` with the score in `scores` for each label it contains. Other apps stay unchanged. */
+export function withHonours(apps: AppEntry[], scores: HonourByLabel): AppEntry[] {
+  return apps.map((app) => {
+    const net = scores.get(app.label)?.net
+    return !scores.has(app.label) || app.honour === net ? app : withHonour(app, net)
+  })
+}
+
+/**
+ * Write the newest Honour read of each label onto the labels, reporting
+ * whether any changed. The cache a sync starts from has older scores.
+ */
+function applyNewestHonour(labels: Map<string, LabelEntry>): boolean {
+  let changed = false
+  for (const [name, honour] of newestHonour()) {
+    const entry = labels.get(name)
+    if (!entry || entry.honour === honour?.net) continue
+    labels.set(name, { ...entry, honour: honour?.net })
+    changed = true
+  }
+  return changed
 }
 
 /**
@@ -121,14 +160,21 @@ export async function syncAllApps(
 
   // Resolve labelhashes to label strings (cache hit avoids the labelOf call).
   const labelByHash = await resolveLabels(published, labels)
-  const publishedNames = new Set<string>(labelByHash.values())
+  const listedNames = new Set<string>(labelByHash.values())
+  // Fixture labels hydrate and read Honour like listed ones, while their
+  // `published` stays false, so `materialize` decides when they show.
+  const syncedNames = new Set<string>([...listedNames, ...HONOUR_FIXTURE_LABELS])
 
-  // Drop cached labels no longer in the published set, except bookmarked and
+  // One batch for every synced label, started now so it runs while the
+  // labels hydrate. Like the identity, it caps its own wait.
+  const honourRead = refreshHonour([...syncedNames])
+
+  // Drop cached labels the sync no longer covers, except bookmarked and
   // followed ones. A null set means the bookmarks could not be read, and
   // pruning then would throw away the name and icon of a bookmarked app for good.
   if (protectedLabels) {
     for (const name of [...labels.keys()]) {
-      if (!publishedNames.has(name) && !protectedLabels.has(name)) labels.delete(name)
+      if (!syncedNames.has(name) && !protectedLabels.has(name)) labels.delete(name)
     }
   }
 
@@ -136,12 +182,12 @@ export async function syncAllApps(
   // bookmark that isn't published is marked false, so it shows in Bookmarks but
   // never in the All list.
   for (const [name, entry] of labels) {
-    entry.published = publishedNames.has(name)
+    entry.published = listedNames.has(name)
   }
 
   // New labels we need metadata for.
   const newLabels: string[] = []
-  for (const name of publishedNames) {
+  for (const name of syncedNames) {
     if (!labels.has(name)) newLabels.push(name)
   }
 
@@ -165,8 +211,13 @@ export async function syncAllApps(
         `Hydrating ${newLabels.length} new label(s)${identityH160 ? ' (including your attestations)' : ''}`
       )
     }
-    await flushLabelBatch(labels, toRefresh, identityH160, authorities, publishedNames, onProgress)
+    await flushLabelBatch(labels, toRefresh, identityH160, authorities, listedNames, onProgress)
   }
+
+  // Cards are on screen by now, from the cache or from the progress callbacks
+  // above, so Honour only fills in. A label no read covered stays at its cached score.
+  await honourRead
+  if (applyNewestHonour(labels)) await createOrUpdateLabels([...labels.values()])
 
   const apps = materialize(labels)
   hiddenLog(

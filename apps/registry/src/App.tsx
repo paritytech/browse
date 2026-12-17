@@ -22,10 +22,11 @@ import { Toast } from './components/toast'
 import { ToastContext } from './components/toast/context'
 import { TrustList } from './components/trust-list'
 import { createBookmark, deleteBookmark, readBookmarksWithRetry } from './db/bookmarks'
-import { upsertLabel } from './db/labels'
+import { updateHonours, upsertLabel } from './db/labels'
 import { readSortMode, writeSortMode } from './db/sort-preference'
 import { useEvent } from './hooks/use-event'
 import { useFlipReorder } from './hooks/use-flip'
+import { labelsOnScreen } from './hooks/use-on-screen'
 import { type RefreshGesture, usePullRefresh } from './hooks/use-pull-refresh'
 import { resetBrowseSdk } from './lib/client'
 import { NETWORK, SELF_DOTNS, SELF_LABEL } from './lib/config'
@@ -36,13 +37,16 @@ import { navigateToDomain } from './lib/navigate'
 import { clearPendingRecommend, readPendingRecommends } from './lib/pending-recommend'
 import { labelFromLink, shareLink } from './lib/share-link'
 import { subscribeHostTheme } from './lib/theme'
+import { type HonourByLabel, watchHonour } from './state/apps/honour'
 import {
   ALL_APPS_KEY,
+  HONOUR_READ_KEY,
   LABELS_KEY,
   useGetAllApps,
   useLabelsStorage,
   useResolveLabel
 } from './state/apps/queries'
+import { withHonours } from './state/apps/sync'
 import {
   type AppCertificate,
   type AppEntry,
@@ -757,6 +761,30 @@ export function App() {
   useEffect(() => {
     setupDebugConsole()
   }, [])
+  // Follow Honour on the People chain for the cards on screen, so a vote cast
+  // elsewhere shows on them without a reload.
+  useEffect(() => {
+    let stop: (() => void) | undefined
+    let cancelled = false
+    const onScores = (scores: HonourByLabel) => {
+      queryClient.setQueryData<AppEntry[]>(
+        ALL_APPS_KEY,
+        (apps) => apps && withHonours(apps, scores)
+      )
+      queryClient.setQueryData<number>(HONOUR_READ_KEY, (reads = 0) => reads + 1)
+      void updateHonours(scores)
+    }
+    void watchHonour(labelsOnScreen, onScores)
+      .then((unwatch) => {
+        if (cancelled) unwatch()
+        else stop = unwatch
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+      stop?.()
+    }
+  }, [queryClient])
   // Surface a deferred recommend prompt for an app the user was sent to from a
   // share link, once they return to browse. Skip and clear any the user has
   // already recommended. Re-checked on focus/visibility because inside the host

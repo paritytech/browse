@@ -5,6 +5,7 @@ import {
   PREVIEWNET_ASSETHUB_GENESIS
 } from '@parity/browse-sdk'
 import { getHostProvider, isChainSupported } from '@parity/product-sdk/host'
+import { MAX_HONOUR_TALLY_READ_IDS, readHonourTallies } from '@parity/product-sdk-reputation'
 import { paseohub, paseopeople, previewnethub, previewnetpeople } from '@polkadot-api/descriptors'
 import {
   AccountId,
@@ -238,7 +239,8 @@ export async function reviveCall(
   }
 }
 
-const PEOPLE_DESCRIPTOR_BY_ASSETHUB = {
+/** Generated People chain bindings, keyed by the Asset Hub genesis they pair with. */
+export const PEOPLE_DESCRIPTOR_BY_ASSETHUB = {
   [PREVIEWNET_ASSETHUB_GENESIS]: previewnetpeople,
   [PASEONEXTV2_ASSETHUB_GENESIS]: paseopeople
 } as const
@@ -246,6 +248,8 @@ const PEOPLE_DESCRIPTOR_BY_ASSETHUB = {
 type PeopleApi = TypedApi<typeof previewnetpeople>
 
 let peoplePromise: Promise<PeopleApi> | null = null
+// The client behind the typed api, for the reads its descriptor cannot type.
+let peopleClient: PolkadotClient | null = null
 
 export function ensurePeopleApi(): Promise<PeopleApi> {
   if (!peoplePromise) {
@@ -273,6 +277,7 @@ export function ensurePeopleApi(): Promise<PeopleApi> {
         throw new Error(`Host provider unavailable for People chain ${genesis}`)
       }
       const client = createClient(provider)
+      peopleClient = client
       console.warn('debug network connection', JSON.stringify({ event: 'ensurePeopleApi:created' }))
       return client.getTypedApi(descriptor) as PeopleApi
     })().catch((err) => {
@@ -281,12 +286,95 @@ export function ensurePeopleApi(): Promise<PeopleApi> {
         JSON.stringify({ event: 'ensurePeopleApi:failed', err: String(err) })
       )
       peoplePromise = null
+      peopleClient = null
       throw err
     })
   } else {
     console.warn('debug network connection', JSON.stringify({ event: 'ensurePeopleApi:reuse' }))
   }
   return peoplePromise
+}
+
+/** The finalized People block a batch of Honour reads comes from. */
+export interface HonourSnapshot {
+  hash: `0x${string}`
+  number: number
+}
+
+/** Honour of many subjects, lined up with the subjects asked for. */
+export interface HonourReads {
+  /** The block every value was read at, `null` when no subject was asked for. */
+  at: HonourSnapshot | null
+  /** Net score, `undefined` for a subject at the pallet's default of -1. */
+  tallies: (number | undefined)[]
+}
+
+/**
+ * Read the Honour of many subjects at one block, the finalized one unless
+ * `block` names another.
+ *
+ * The scores come through the reader of product-sdk, one People chain request
+ * per {@link MAX_HONOUR_TALLY_READ_IDS} subjects. A read that fails fails the
+ * whole read, so the caller keeps the Honour it has.
+ */
+export async function readHonour(
+  subjects: readonly `0x${string}`[],
+  block?: HonourSnapshot
+): Promise<HonourReads> {
+  if (subjects.length === 0) return { at: null, tallies: [] }
+  const api = await ensurePeopleApi()
+  const client = peopleClient
+  if (!client) throw new Error('People chain client went away')
+  const { hash, number } = block ?? (await client.getFinalizedBlock())
+  const at = { blockHash: hash, blockNumber: number }
+  const chain = { individuality: api, raw: { individuality: client } }
+  const pages: `0x${string}`[][] = []
+  for (let start = 0; start < subjects.length; start += MAX_HONOUR_TALLY_READ_IDS) {
+    pages.push(subjects.slice(start, start + MAX_HONOUR_TALLY_READ_IDS))
+  }
+  const tallies = await Promise.all(
+    pages.map(async (page) => {
+      const read = await readHonourTallies(chain, page, { at })
+      if (!read.ok) throw read.error
+      return read.value
+    })
+  )
+  return {
+    at: { hash: hash as `0x${string}`, number },
+    tallies: tallies.flat().map(({ score, hasStoredTally }) => (hasStoredTally ? score : undefined))
+  }
+}
+
+/**
+ * Call `onBlock` with the People chain best block whenever a new best block is
+ * seen, until the returned function is called.
+ *
+ * The observable replays the latest known blocks on subscribe, and only its
+ * first element is the best block; the others are ancestors down to the
+ * finalized one. A block seen already is skipped.
+ */
+export async function subscribePeopleBestBlocks(
+  onBlock: (best: HonourSnapshot) => void
+): Promise<() => void> {
+  await ensurePeopleApi()
+  const client = peopleClient
+  if (!client) throw new Error('People chain client went away')
+  let lastHash: string | undefined
+  const subscription = client.bestBlocks$.subscribe({
+    next: (blocks) => {
+      const best = blocks[0]
+      if (!best || best.hash === lastHash) return
+      lastHash = best.hash
+      onBlock({ hash: best.hash as `0x${string}`, number: best.number })
+    },
+    error: (err) => {
+      console.warn(
+        'debug network connection',
+        JSON.stringify({ event: 'subscribePeopleBestBlocks:failed', err: String(err) })
+      )
+    }
+  })
+  return () => subscription.unsubscribe()
 }
 
 /**
