@@ -647,6 +647,9 @@ export function App() {
       )
     }
     resortPending.current = true
+    // Set ahead of the render that shows the sync, so a block read in between
+    // does not take the order first.
+    syncRunning.current = true
     void queryClient.invalidateQueries({ queryKey: ALL_APPS_KEY })
   })
   const commitOrder = useEvent((label: string) => {
@@ -804,7 +807,10 @@ export function App() {
       queryClient.setQueryData<AppEntry[]>(ALL_APPS_KEY, (apps) => apps && withHonours(apps, read))
       queryClient.setQueryData<number>(HONOUR_READ_KEY, (reads = 0) => reads + 1)
       void updateHonours(scores)
-      resortWithHonour()
+      // While a sync runs, its end takes the order, as a block read only holds
+      // the cards on screen. A block read only takes it when the sync stopped
+      // waiting for Honour.
+      if (!syncRunning.current) resortWithHonour()
     }
     void watchHonour(labelsOnScreen, onScores)
       .then((unwatch) => {
