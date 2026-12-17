@@ -110,7 +110,9 @@ describe('ranking by relevance works', () => {
     expect(sorted).toEqual(['certified-downvoted', 'plain-downvoted'])
   })
 
-  test('falls back to recommendations where nobody voted', () => {
+  // Recommendations only break a tie: two apps published at different times
+  // already differ in their launch boost.
+  test('breaks a tie in score with recommendations', () => {
     // Given
     const apps = [app('few', { attestationCount: 1 }), app('many', { attestationCount: 3 })]
 

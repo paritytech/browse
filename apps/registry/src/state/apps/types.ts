@@ -193,10 +193,7 @@ export function filterApps(
       const publishedA = a.publishedAt ?? -Infinity
       const publishedB = b.publishedAt ?? -Infinity
       if (publishedA !== publishedB) return publishedB - publishedA
-      const scoreA = rankScore(a, now)
-      const scoreB = rankScore(b, now)
-      if (scoreA !== scoreB) return scoreB - scoreA
-      return displayName(a).localeCompare(displayName(b))
+      return byRelevance(a, b, now)
     })
   }
   return filtered.sort((a, b) => byTier(a, b) || byRelevance(a, b, now))

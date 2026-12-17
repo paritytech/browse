@@ -37,7 +37,7 @@ import { navigateToDomain } from './lib/navigate'
 import { clearPendingRecommend, readPendingRecommends } from './lib/pending-recommend'
 import { labelFromLink, shareLink } from './lib/share-link'
 import { subscribeHostTheme } from './lib/theme'
-import { type HonourByLabel, watchHonour } from './state/apps/honour'
+import { type HonourByLabel, newestHonour, watchHonour } from './state/apps/honour'
 import {
   ALL_APPS_KEY,
   HONOUR_READ_KEY,
@@ -447,19 +447,31 @@ export function App() {
     () => orderSourceRef.current.map((app) => app.label),
     [membershipKey, orderNonce]
   )
-  // Honour scores order the list, and a sync reads them for every app after
-  // the cards are on screen. So the order is taken again once each sync ends,
-  // and not at every block the watch reads, which would move cards under a
+  // Honour scores order the list, and they land after the cards: at the end of
+  // a sync, or later at the first block read when the sync stopped waiting for
+  // them. So the order is taken again once the scores are in, after the first
+  // sync of the session and after a pull to refresh. A sync on return to Browse
+  // and the reads at every block leave it alone, so cards don't move under a
   // finger whenever anyone votes.
+  const resortPending = useRef(true)
+  const resortWithHonour = useEvent(() => {
+    if (!resortPending.current) return
+    const apps = queryClient.getQueryData<AppEntry[]>(ALL_APPS_KEY) ?? []
+    if (!apps.some((app) => app.honour !== undefined)) return
+    resortPending.current = false
+    // A card a settled vote left at its place would otherwise lift now.
+    heroLabelRef.current = null
+    setOrderNonce((n) => n + 1)
+  })
   const syncRunning = useRef(false)
   useEffect(() => {
     if (allFetching) {
       syncRunning.current = true
     } else if (syncRunning.current) {
       syncRunning.current = false
-      setOrderNonce((n) => n + 1)
+      resortWithHonour()
     }
-  }, [allFetching])
+  }, [allFetching, resortWithHonour])
   // Apply the sticky order to the live entries, so counts stay optimistic while
   // positions hold until commit.
   // The card at the front owns the typed address here too. `searchEntries` is
@@ -634,6 +646,7 @@ export function App() {
         PULL_REFRESH_MIN_VISIBLE_MS
       )
     }
+    resortPending.current = true
     void queryClient.invalidateQueries({ queryKey: ALL_APPS_KEY })
   })
   const commitOrder = useEvent((label: string) => {
@@ -785,12 +798,13 @@ export function App() {
     let stop: (() => void) | undefined
     let cancelled = false
     const onScores = (scores: HonourByLabel) => {
-      queryClient.setQueryData<AppEntry[]>(
-        ALL_APPS_KEY,
-        (apps) => apps && withHonours(apps, scores)
-      )
+      // Until the order has taken the scores in, also apply a sync read that
+      // arrived after the sync stopped waiting for it.
+      const read = resortPending.current ? newestHonour() : scores
+      queryClient.setQueryData<AppEntry[]>(ALL_APPS_KEY, (apps) => apps && withHonours(apps, read))
       queryClient.setQueryData<number>(HONOUR_READ_KEY, (reads = 0) => reads + 1)
       void updateHonours(scores)
+      resortWithHonour()
     }
     void watchHonour(labelsOnScreen, onScores)
       .then((unwatch) => {
@@ -802,7 +816,7 @@ export function App() {
       cancelled = true
       stop?.()
     }
-  }, [queryClient])
+  }, [queryClient, resortWithHonour])
   // Surface a deferred recommend prompt for an app the user was sent to from a
   // share link, once they return to browse. Skip and clear any the user has
   // already recommended. Re-checked on focus/visibility because inside the host
