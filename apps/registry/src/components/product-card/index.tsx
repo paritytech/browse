@@ -79,8 +79,8 @@ interface ProductCardProps {
   /** The host's sheet is open: the vote dims. */
   honourPending?: boolean
   /**
-   * A vote or clear is on its way. The arrows stay usable: the host refuses a
-   * second press right away, without a sheet, until the first one is final.
+   * A vote or clear is on its way. The arrows stay usable: meanwhile the host
+   * refuses another press right away, without a sheet.
    */
   honourBusy?: boolean
   /** The vote is submitted but in no block yet: its arrow shows faintly. */
