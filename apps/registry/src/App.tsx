@@ -77,7 +77,12 @@ const SORT_OPTIONS: { key: SortMode; name: string; description: string }[] = [
   {
     key: 'relevant',
     name: 'Relevant',
-    description: 'Ranked by recommendations, badges, and how recently it was published.'
+    description: 'Ranked by Honour, badges, and how recently it was published.'
+  },
+  {
+    key: 'honoured',
+    name: 'Most honoured',
+    description: 'The apps verified people honoured most first.'
   },
   { key: 'new', name: 'New', description: 'The most recently published apps first.' }
 ]
@@ -442,6 +447,19 @@ export function App() {
     () => orderSourceRef.current.map((app) => app.label),
     [membershipKey, orderNonce]
   )
+  // Honour scores order the list, and a sync reads them for every app after
+  // the cards are on screen. So the order is taken again once each sync ends,
+  // and not at every block the watch reads, which would move cards under a
+  // finger whenever anyone votes.
+  const syncRunning = useRef(false)
+  useEffect(() => {
+    if (allFetching) {
+      syncRunning.current = true
+    } else if (syncRunning.current) {
+      syncRunning.current = false
+      setOrderNonce((n) => n + 1)
+    }
+  }, [allFetching])
   // Apply the sticky order to the live entries, so counts stay optimistic while
   // positions hold until commit.
   // The card at the front owns the typed address here too. `searchEntries` is

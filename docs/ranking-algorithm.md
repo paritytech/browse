@@ -124,7 +124,8 @@ The card for the typed address is outside the ranked set. It renders as the firs
 
 ### What ships now, and what needs the index
 
-- Live now: Demand as the lifetime recommend count, Trust from `certificates`, Quality from `iconCid`/`description`/`isLive`, and the Freshness launch boost from `Publisher.publicationOf(labelhash).timestamp`, a view call needing no index.
+- Live now: Demand from the Honour score in place of recommends, with the lifetime recommend count as the first tie-break, Trust from `certificates`, Quality from `iconCid`/`description`/`isLive`, and the Freshness launch boost from `Publisher.publicationOf(labelhash).timestamp`, a view call needing no index. The card casts an Honour vote where it used to recommend, so recommends hardly grow any more. Demand is `1` for an app nobody voted on and one more per net up vote. A net down vote takes it below `1`, to `1 / 2` for one and `1 / 3` for two, so it stays positive and the other terms keep scaling it. Honour lands after the cards, so the order is taken again once each sync ends, and not on every block the watch reads.
+- Most honoured, a separate order, ranks by the Honour score alone and falls back to this score for apps with the same one.
 - Deferred, needing new reads or an events index: true recommend velocity for Demand (per-recommend timestamps), the first-publish window as distinct from last publish (the `Published` event history), and the `ageSinceUpdate` term (the dotNS content-hash change time, see [paritytech/dotns#193](https://github.com/paritytech/dotns/issues/193)).
 
 ## Prior Art and References
