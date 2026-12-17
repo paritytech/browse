@@ -77,7 +77,7 @@ export async function discoverCertificateAuthorities(): Promise<CertificateAutho
   const count = tryDecode({ success: true, returnData: countRaw }, decodeUint) ?? 0n
   if (count === 0n) return []
 
-  const ids = Array.from({ length: Number(count) }, (_, i) => BigInt(i))
+  const ids = Array.from({ length: Number(count) }, (_, i) => BigInt(i + 1))
   const schemaResults = await multicall(
     ids.map((id) => ({ target: registry, callData: encodeGetSchema(id) }))
   )
