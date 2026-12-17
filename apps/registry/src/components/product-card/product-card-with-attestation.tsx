@@ -9,8 +9,10 @@ import { useEvent } from '../../hooks/use-event'
 import { hiddenLog } from '../../lib/debug'
 import {
   applyHonourStatus,
+  givenUp,
   type HonourSession,
   type HonourShown,
+  PRESS_GIVE_UP_MS,
   pressInFlight,
   pressSubmitted,
   shownDirection,
@@ -237,6 +239,25 @@ export function ProductCardWithAttestation({
   const onHonourEnd = useEvent(() => {
     if (pressInFlight(sessionNow())) followAgain(HOST_POLL_MS)
   })
+
+  // A press that no status of the host showed in time stops showing its score,
+  // and the card stops following it.
+  const giveUp = useEvent(() => {
+    const before = sessionNow()
+    const next = givenUp(before, Date.now())
+    if (next === before) return
+    hiddenLog(`Honour press on ${app.label}: no status of it in time, no longer followed`, 'warn')
+    if (followTimer.current) clearTimeout(followTimer.current)
+    followTimer.current = null
+    setSession(next)
+  })
+  const submittedAt =
+    session.press?.stage === 'submitted' ? session.press.stagedAt.submitted : undefined
+  useEffect(() => {
+    if (submittedAt === undefined) return
+    const timer = setTimeout(giveUp, Math.max(0, submittedAt + PRESS_GIVE_UP_MS - Date.now()))
+    return () => clearTimeout(timer)
+  }, [submittedAt, giveUp])
 
   // Follow the status of this product's latest vote on the label: after every
   // press, while a press is in flight, and on mount for a label Browse voted on

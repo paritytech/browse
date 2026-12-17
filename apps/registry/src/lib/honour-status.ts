@@ -2,10 +2,10 @@
  * What a card shows while the user's vote or clear makes its way to the chain.
  *
  * The host answers a press as soon as it registers the vote, then reports its
- * status: pending, in a block, done (finalized) or failed. Finality takes much
- * longer than a block, so the card shows the vote as counted once it is in a
- * block, and shows the chain's score once Browse reads a block that includes
- * the press.
+ * status: pending, in a block, done (finalized) or failed. The card counts the
+ * vote from the answer of the host, so the score moves when the sheet closes,
+ * and shows the chain score once Browse reads a block that includes the press.
+ * A press that fails takes its vote back out.
  *
  * Everything here is pure. Each label's state lives in the session, not in a
  * card, so a card that unmounts and comes back picks up where it was, and a
@@ -228,7 +228,7 @@ export function shownDirection(session: HonourSession): KnownDirection {
   return directionOfAction(press.action)
 }
 
-/** Whether a press is still on its way, so the arrows wait. */
+/** Whether a press is still on its way, so the card follows it. */
 export function pressInFlight(session: HonourSession): boolean {
   const stage = session.press?.stage
   return stage === 'submitted' || stage === 'pending' || stage === 'inblock'
@@ -238,20 +238,49 @@ export function pressInFlight(session: HonourSession): boolean {
  * The score the card shows in place of the catalog's, or `undefined` for the
  * catalog's.
  *
- * Once a block includes a press, the card shows the score before the press with
- * the press applied, until the newest read of the label, from `readBlock`, is
- * from that block or later. Browse reads through its own connection, which can
- * learn of a block later than the host does.
+ * From the answer of the host on, the card shows the score before the press
+ * with the press applied. It does so until the newest read of the label, from
+ * `readBlock`, is from the block that includes the press or later. Browse reads
+ * through its own connection, which can learn of a block later than the host
+ * does. A press that ends with no block known, because no status showed one,
+ * hands over to the catalog at its end: by finality, the reads have long
+ * included it. A press that fails shows the catalog score again.
  */
 export function shownHonour(
   session: HonourSession,
   readBlock: number | undefined
 ): HonourShown | undefined {
   const press = session.press
-  if (!press?.baseline || press.block === undefined) return undefined
-  if (press.stage !== 'inblock' && press.stage !== 'done') return undefined
-  if (readBlock !== undefined && readBlock >= press.block) return undefined
+  if (!press?.baseline || press.stage === 'failed') return undefined
+  if (press.block === undefined && press.stage === 'done') return undefined
+  if (press.block !== undefined && readBlock !== undefined && readBlock >= press.block) {
+    return undefined
+  }
   return withAction(press.baseline, press.previous, press.action)
+}
+
+/**
+ * How long a press waits for a status of its own before the card lets it go.
+ *
+ * The host registers a press before it answers, so its first status reports it
+ * at once. A host can take up to three minutes to answer a status read, so a
+ * press none of them showed by then is one the card cannot follow.
+ */
+export const PRESS_GIVE_UP_MS = 3 * 60_000
+
+/**
+ * The session once the card stops following a press no status of the host has
+ * shown within {@link PRESS_GIVE_UP_MS}, or `session` itself.
+ *
+ * The arrows keep the direction the host accepted, and the score comes from
+ * the chain again: whether the press counted shows there. A refusal of a later
+ * press corrects the arrows if they are wrong.
+ */
+export function givenUp(session: HonourSession, now: number): HonourSession {
+  const press = session.press
+  if (press?.stage !== 'submitted') return session
+  if (now - (press.stagedAt.submitted ?? now) < PRESS_GIVE_UP_MS) return session
+  return { direction: directionOfAction(press.action) }
 }
 
 /** The score raw from the chain: `Tally`, which reads -1 for a subject without votes. */

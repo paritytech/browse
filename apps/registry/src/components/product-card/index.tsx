@@ -78,7 +78,10 @@ interface ProductCardProps {
   honourVote?: 1 | -1 | 0
   /** The host's sheet is open: the vote dims. */
   honourPending?: boolean
-  /** A vote or clear is on its way, so the arrows wait. */
+  /**
+   * A vote or clear is on its way. The arrows stay usable: the host refuses a
+   * second press right away, without a sheet, until the first one is final.
+   */
   honourBusy?: boolean
   /** The vote is submitted but in no block yet: its arrow shows faintly. */
   honourRecording?: boolean
@@ -270,7 +273,7 @@ export const ProductCard = memo(function ProductCard({
                       e.stopPropagation()
                       onHonourVote(1)
                     }}
-                    disabled={honourPending || honourBusy}
+                    disabled={honourPending}
                     aria-label='Honour'
                     aria-pressed={honourVote === 1}
                     data-testid='honour-up'
@@ -286,7 +289,7 @@ export const ProductCard = memo(function ProductCard({
                       e.stopPropagation()
                       onHonourVote(-1)
                     }}
-                    disabled={honourPending || honourBusy}
+                    disabled={honourPending}
                     aria-label='Dishonour'
                     aria-pressed={honourVote === -1}
                     data-testid='honour-down'
