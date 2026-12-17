@@ -5,10 +5,13 @@ import type { HonourAction, HostHonourStatusSubscribeItem } from '@parity/truapi
 import type { HonourSession, HonourShown } from './honour-status'
 
 const {
+  PRESS_GIVE_UP_MS,
   STALE_END_MS,
   applyHonourStatus,
+  givenUp,
   pressInFlight,
   pressSubmitted,
+  scoreBeforePress,
   shownDirection,
   shownHonour,
   withAction
@@ -50,19 +53,92 @@ function run(session: HonourSession, statuses: HostHonourStatusSubscribeItem[], 
 }
 
 describe('following a vote works', () => {
-  test('shows a vote as counted once it is in a block, and announces it once', () => {
+  test('shows a vote as counted from the host answer, and announces it once in a block', () => {
     // Given
     const pressed = pressSubmitted(UNVOTED, UP, BEFORE, 0)
 
     // When
+    const waiting = run(pressed, [pending(UP)]).session
     const { session, effects } = run(pressed, [pending(UP), inBlock(UP)])
 
     // Then
+    expect(shownHonour(pressed, undefined)).toEqual({ net: 2 })
+    expect(shownHonour(waiting, undefined)).toEqual({ net: 2 })
     expect(session.press?.stage).toBe('inblock')
     expect(shownHonour(session, undefined)).toEqual({ net: 2 })
     expect(shownDirection(session)).toBe(1)
     expect(pressInFlight(session)).toBe(true)
-    expect(effects[1]).toEqual({ announce: true })
+    expect(effects).toEqual([{}, { announce: true }])
+  })
+
+  // A read from before the press would otherwise take the vote back out.
+  test('keeps counting a press with no block known whatever block Browse has read', () => {
+    // Given
+    const pressed = pressSubmitted(UNVOTED, UP, BEFORE, 0)
+
+    // When
+    const waiting = run(pressed, [pending(UP)]).session
+
+    // Then
+    expect(shownHonour(pressed, 130)).toEqual({ net: 2 })
+    expect(shownHonour(waiting, 130)).toEqual({ net: 2 })
+  })
+
+  // Browse can read far behind the host, so the read at the end need not hold the press.
+  test('keeps counting a press that ends with no block known until a later read', () => {
+    // Given
+    const waiting = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [pending(UP)]).session
+
+    // When
+    const { session } = applyHonourStatus(waiting, done(UP), BEFORE, 1_000, 130)
+    const unread = applyHonourStatus(waiting, done(UP), BEFORE, 1_000, undefined).session
+
+    // Then
+    expect(shownHonour(session, 130)).toEqual({ net: 2 })
+    expect(shownHonour(session, 131)).toBeUndefined()
+    expect(shownHonour(unread, undefined)).toEqual({ net: 2 })
+    expect(shownHonour(unread, 0)).toBeUndefined()
+    expect(shownDirection(session)).toBe(1)
+  })
+
+  // The host takes a new press only once the one before it ended, which Browse can hear later.
+  test('counts a press still on its way in the score before the next one', () => {
+    // Given
+    const waiting = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [pending(UP)]).session
+
+    // When
+    const down = pressSubmitted(waiting, DOWN, scoreBeforePress(waiting, BEFORE, 130), 20_000)
+    const clear = pressSubmitted(waiting, CLEAR, scoreBeforePress(waiting, BEFORE, 130), 20_000)
+
+    // Then
+    expect(shownHonour(down, 130)).toEqual({ net: 0 })
+    expect(shownHonour(clear, 130)).toEqual({ net: 1 })
+    expect(shownDirection(clear)).toBe(1)
+  })
+
+  test('counts a press on its way in the score before the next one before a read holds it', () => {
+    // Given
+    const found = run(UNVOTED, [inBlock(UP, 100n)]).session
+
+    // When
+    const unread = scoreBeforePress(found, BEFORE, 99)
+    const read = scoreBeforePress(found, { net: 2 }, 100)
+
+    // Then
+    expect(unread).toEqual({ net: 2 })
+    expect(read).toEqual({ net: 2 })
+  })
+
+  // Right after a reload, the cached score can already include the press.
+  test('takes the cached score before the next press while the label has no read yet', () => {
+    // Given
+    const found = run(UNVOTED, [inBlock(UP, 100n)]).session
+
+    // When
+    const before = scoreBeforePress(found, { net: 2 }, undefined)
+
+    // Then
+    expect(before).toEqual({ net: 2 })
   })
 
   test('marks a vote final without announcing it again', () => {
@@ -98,7 +174,7 @@ describe('following a vote works', () => {
     expect(effects.map((effect) => effect.announce)).toEqual([false, false])
   })
 
-  test('takes a vote back out of a block a reorg dropped, and does not announce it again', () => {
+  test('keeps counting a vote a reorg moved out of its block, and does not announce it again', () => {
     // Given
     const { session: counted } = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [inBlock(UP)])
 
@@ -107,7 +183,7 @@ describe('following a vote works', () => {
     const again = run(reorged.session, [inBlock(UP, 101n)])
 
     // Then
-    expect(shownHonour(reorged.session, undefined)).toBeUndefined()
+    expect(shownHonour(reorged.session, 100)).toEqual({ net: 2 })
     expect(again.effects[0]).toEqual({ announce: false })
   })
 
@@ -253,6 +329,17 @@ describe('following a vote works', () => {
     expect(shownHonour(session, undefined)).toEqual({ net: 2 })
   })
 
+  // Browse can read the block that holds it before the host reports that block.
+  test('shows the read score for a press from before a reload while no block is known', () => {
+    // When
+    const { session } = run(UNVOTED, [pending(UP)])
+
+    // Then
+    expect(shownHonour(session, 101)).toBeUndefined()
+    expect(scoreBeforePress(session, { net: 2 }, 101)).toEqual({ net: 2 })
+    expect(shownDirection(session)).toBe(1)
+  })
+
   // The cached score can already include a vote that was in a block before the reload.
   test('shows the read score for a press from before a reload first seen in a block', () => {
     // When
@@ -349,6 +436,49 @@ describe('following a vote fails', () => {
     // Then
     expect(effects).toEqual([{ failed: { action: UP, reason: 'Rejected' }, forget: true }])
     expect(pressInFlight(session)).toBe(false)
+  })
+
+  test('lets go of a press no status showed in time, back to the direction before it', () => {
+    // Given
+    const pressed = pressSubmitted(UNVOTED, UP, BEFORE, 0)
+
+    // When
+    const early = givenUp(pressed, PRESS_GIVE_UP_MS - 1)
+    const late = givenUp(pressed, PRESS_GIVE_UP_MS)
+
+    // Then
+    expect(early).toBe(pressed)
+    expect(late).toEqual({ direction: 0 })
+    expect(shownHonour(late, undefined)).toBeUndefined()
+  })
+
+  // The card still follows the label, so a status can arrive after it let go.
+  test('follows a press the card let go of when its status arrives late', () => {
+    // Given
+    const letGo = givenUp(pressSubmitted(UNVOTED, UP, BEFORE, 0), PRESS_GIVE_UP_MS)
+    const failed: HostHonourStatusSubscribeItem = {
+      tag: 'Failed',
+      value: { action: UP, reason: 'Expired' }
+    }
+
+    // When
+    const counted = run(letGo, [pending(UP), inBlock(UP, 100n)]).session
+    const rolledBack = run(letGo, [pending(UP), failed]).session
+
+    // Then
+    expect(shownHonour(counted, 99)).toEqual({ net: 2 })
+    expect(shownDirection(rolledBack)).toBe(0)
+  })
+
+  test('keeps a press a status showed, however long it takes', () => {
+    // Given
+    const waiting = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [pending(UP)]).session
+
+    // When
+    const later = givenUp(waiting, 10 * PRESS_GIVE_UP_MS)
+
+    // Then
+    expect(later).toBe(waiting)
   })
 
   test('forgets a label the host has no status for', () => {

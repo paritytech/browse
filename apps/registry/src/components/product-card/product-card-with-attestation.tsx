@@ -9,10 +9,13 @@ import { useEvent } from '../../hooks/use-event'
 import { hiddenLog } from '../../lib/debug'
 import {
   applyHonourStatus,
+  givenUp,
   type HonourSession,
   type HonourShown,
+  PRESS_GIVE_UP_MS,
   pressInFlight,
   pressSubmitted,
+  scoreBeforePress,
   shownDirection,
   shownHonour
 } from '../../lib/honour-status'
@@ -215,7 +218,8 @@ export function ProductCardWithAttestation({
       sessionNow(),
       status,
       catalogHonour(app),
-      Date.now()
+      Date.now(),
+      honourBlockOf(app.label)
     )
     if (effects.stale) {
       followAgain(staleRetries.current++ < STALE_RETRIES ? STALE_RETRY_MS : HOST_POLL_MS)
@@ -237,6 +241,30 @@ export function ProductCardWithAttestation({
   const onHonourEnd = useEvent(() => {
     if (pressInFlight(sessionNow())) followAgain(HOST_POLL_MS)
   })
+
+  // A press that no status of the host showed in time stops showing its score.
+  // The timer fires at the deadline of the press it was set for, so a timer
+  // that fires a moment early still lets that press go, and no other.
+  const giveUp = useEvent((submittedAt: number) => {
+    const before = sessionNow()
+    if (before.press?.stagedAt.submitted !== submittedAt) return
+    const next = givenUp(before, Math.max(Date.now(), submittedAt + PRESS_GIVE_UP_MS))
+    if (next === before) return
+    hiddenLog(`Honour press on ${app.label}: no status of it in time, no longer followed`, 'warn')
+    if (followTimer.current) clearTimeout(followTimer.current)
+    followTimer.current = null
+    setSession(next)
+  })
+  const submittedAt =
+    session.press?.stage === 'submitted' ? session.press.stagedAt.submitted : undefined
+  useEffect(() => {
+    if (submittedAt === undefined) return
+    const timer = setTimeout(
+      () => giveUp(submittedAt),
+      Math.max(0, submittedAt + PRESS_GIVE_UP_MS - Date.now())
+    )
+    return () => clearTimeout(timer)
+  }, [submittedAt, giveUp])
 
   // Follow the status of this product's latest vote on the label: after every
   // press, while a press is in flight, and on mount for a label Browse voted on
@@ -267,15 +295,20 @@ export function ProductCardWithAttestation({
   // A press the host submitted starts its status from the beginning.
   const pressed = (action: HonourAction) => {
     const before = sessionNow()
-    // The score before the press: the one an earlier press still shows, which
-    // the catalog may not have yet, or else the catalog's.
-    const baseline = shownHonour(before, honourBlockOf(app.label)) ?? catalogHonour(app)
+    const baseline = scoreBeforePress(before, catalogHonour(app), honourBlockOf(app.label))
     setSession(pressSubmitted(before, action, baseline, Date.now()))
     void setVoted(true)
     staleRetries.current = 0
     if (followTimer.current) clearTimeout(followTimer.current)
     followTimer.current = null
     setHonourWatch((watch) => watch + 1)
+  }
+
+  // A press of this product still on its way, which the card follows unless it
+  // already does: following again restarts a read that a paired host can take
+  // minutes to answer.
+  const followProgress = () => {
+    if (!pressInFlight(sessionNow())) followAgain(0)
   }
 
   // Pressing the arrow of the vote this session knows removes it, as votes
@@ -290,8 +323,7 @@ export function ProductCardWithAttestation({
         if (result.submitted) return pressed({ tag: 'Clear' })
         const now = sessionNow()
         setSession({ ...now, direction: directionAfterClearRefusal(result.refusal, known) })
-        // This product's own press still on its way: follow it.
-        if (result.refusal === 'InProgress') followAgain(0)
+        if (result.refusal === 'InProgress') followProgress()
         showToast(honourClearRefusalMessage(result, name))
         return
       }
@@ -303,7 +335,7 @@ export function ProductCardWithAttestation({
         ...now,
         direction: directionAfterVoteRefusal(direction, result.refusal, known)
       })
-      if (result.refusal === 'InProgress') followAgain(0)
+      if (result.refusal === 'InProgress') followProgress()
       showToast(honourVoteRefusalMessage(result, name))
     } finally {
       setHonourCalling(false)

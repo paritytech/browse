@@ -298,8 +298,11 @@
     color 150ms ease;
 }
 
-.product-card__vote-button:hover:not(:disabled) {
-  background: rgb(var(--fg-rgb) / 0.08);
+/* A touch screen keeps a tapped arrow hovered, so only a pointer that hovers gets it. */
+@media (hover: hover) {
+  .product-card__vote-button:hover:not(:disabled) {
+    background: rgb(var(--fg-rgb) / 0.08);
+  }
 }
 
 .product-card__vote-button:disabled {
