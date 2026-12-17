@@ -291,7 +291,8 @@ export function shownHonour(
  * new press replaces, so the score before counts it too, also where the card
  * shows a catalog score that does not include it yet. A press found on load
  * whose block no status showed counts as the catalog has it, which can already
- * include it.
+ * include it. So does one whose label Browse has not read since the load, as
+ * the cached score can include it too.
  */
 export function scoreBeforePress(
   session: HonourSession,
@@ -302,8 +303,8 @@ export function scoreBeforePress(
   if (shown) return shown
   const press = session.press
   if (!press || !pressInFlight(session) || press.block === undefined) return catalog
-  const read = readBlock !== undefined && readBlock >= press.block
-  return read ? catalog : withAction(catalog, press.previous, press.action)
+  const unknown = readBlock === undefined || readBlock >= press.block
+  return unknown ? catalog : withAction(catalog, press.previous, press.action)
 }
 
 /**

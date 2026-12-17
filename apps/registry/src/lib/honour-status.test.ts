@@ -129,6 +129,18 @@ describe('following a vote works', () => {
     expect(read).toEqual({ net: 2 })
   })
 
+  // Right after a reload, the cached score can already include the press.
+  test('takes the cached score before the next press while the label has no read yet', () => {
+    // Given
+    const found = run(UNVOTED, [inBlock(UP, 100n)]).session
+
+    // When
+    const before = scoreBeforePress(found, { net: 2 }, undefined)
+
+    // Then
+    expect(before).toEqual({ net: 2 })
+  })
+
   test('marks a vote final without announcing it again', () => {
     // Given
     const { session: counted } = run(pressSubmitted(UNVOTED, UP, BEFORE, 0), [inBlock(UP)])
